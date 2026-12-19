@@ -9,5 +9,6 @@
 		<FrameworkReference Include="Microsoft.AspNetCore.App"/>
 		<PackageReference Include="Microsoft.FluentUI.AspNetCore.Components"/>
 		<None Include="../../README.md" Pack="true" PackagePath="/"/>
+		<InternalsVisibleTo Include="FluentWorkspace.UI.Tests"/>
 	</ItemGroup>
 </Project>

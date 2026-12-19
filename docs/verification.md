@@ -1,5 +1,6 @@
 # Verification checklist
 - Restore, build and pack with .NET 11; pin resolved Fluent UI dependency.
+- Run `dotnet test --solution FluentWorkspace.slnx`; all unit (xUnit) and component (bUnit) tests must pass. These do not replace the browser checks below.
 - Run demo and navigate every route, including /components.
 - Add and complete tasks; verify overview metrics.
 - On Tasks, Projects, Calendar and Team, submit empty and invalid forms, then create items; verify validation, success and empty-filter states. Save Settings and verify the shell brand and user name update.

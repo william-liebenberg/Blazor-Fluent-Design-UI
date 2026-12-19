@@ -17,7 +17,7 @@
 1. Inspect existing APIs and package versions; do not invent Fluent parameters. Identify the smallest change and relevant skill.
 2. Implement with loading, empty, error and success states where applicable; wire real callbacks. Never present mock functionality as production-ready.
 3. Update component gallery and docs for new public APIs, tokens or behavior. Add focused tests when behavior changes; do not claim a test suite exists if absent.
-4. From repository root run `dotnet restore FluentWorkspace.slnx`, `dotnet build FluentWorkspace.slnx --no-restore`, and when library changes `dotnet pack src/FluentWorkspace.UI -c Release -o artifacts`. Run existing tests if present. Follow `docs/verification.md` for browser checks.
+4. From repository root run `dotnet restore FluentWorkspace.slnx`, `dotnet build FluentWorkspace.slnx --no-restore`, and when library changes `dotnet pack src/FluentWorkspace.UI -c Release -o artifacts`. Run `dotnet test --solution FluentWorkspace.slnx` (xUnit v3 + bUnit under `tests/`) and add or update tests there for library behavior changes. Follow `docs/verification.md` for browser checks.
 5. Report changed files, verification actually performed, failures, assumptions and remaining risks. Never claim a build or browser check passed if it was not run. Do not publish packages, push changes or add dependencies without authorization.
 
 Known baseline: Interactive Server demo; WebAssembly unverified; Fluent UI Blazor pinned to 5.1.0 in `Directory.Packages.props` (CPM disallows floating versions; bump deliberately); command palette focus management needs improvement. Treat these as existing limitations, not completed features.

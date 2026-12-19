@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+	<OutputType>Exe</OutputType>
+	<IsPackable>false</IsPackable>
+	<IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+	<PackageReference Include="bunit" />
+	<PackageReference Include="Microsoft.NET.Test.Sdk" />
+	<PackageReference Include="xunit.v3" />
+	<PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+	<ProjectReference Include="..\..\src\FluentWorkspace.UI\FluentWorkspace.UI.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+	<Using Include="Bunit" />
+	<Using Include="Xunit" />
+	<Compile Include="..\Shared\*.cs" LinkBase="Shared" />
+  </ItemGroup>
+</Project>

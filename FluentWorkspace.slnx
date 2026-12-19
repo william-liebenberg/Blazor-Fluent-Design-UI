@@ -1,1 +1,4 @@
-<Solution><Project Path="src/FluentWorkspace.UI/FluentWorkspace.UI.csproj"/><Project Path="src/FluentWorkspace.Demo/FluentWorkspace.Demo.csproj"/></Solution>
+<Solution><Project Path="src/FluentWorkspace.UI/FluentWorkspace.UI.csproj" /><Project Path="src/FluentWorkspace.Demo/FluentWorkspace.Demo.csproj" />
+  <Project Path="tests/FluentWorkspace.UI.ComponentTests/FluentWorkspace.UI.ComponentTests.csproj" />
+  <Project Path="tests/FluentWorkspace.UI.Tests/FluentWorkspace.UI.Tests.csproj" />
+</Solution>
