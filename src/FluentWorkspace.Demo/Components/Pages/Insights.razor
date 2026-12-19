@@ -1,0 +1,68 @@
+@page "/insights"
+@inject WorkspaceState State
+<PageTitle>Insights · @State.Settings.WorkspaceName</PageTitle>
+<PageHeader Eyebrow="WORKSPACE" Title="Insights" Description="Delivery trends across projects and people. Task figures update live; weekly activity is sample data." />
+<div class="page-stack">
+    <div class="metrics">
+        <MetricCard Title="Completion rate" Value="@($"{State.Completion}%")" Description="@($"{State.Tasks.Count(t => t.Done)} of {State.Tasks.Count} tasks done")" />
+        <MetricCard Title="Overdue" Value="@State.Overdue.ToString()" Description="Open tasks past their due date" />
+        <MetricCard Title="Busiest assignee" Value="@(Busiest?.Name ?? "—")" Description="@(Busiest is null ? "No open work" : $"{State.OpenTasksFor(Busiest)} open tasks")" />
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="wide"><ActivityChart /></div>
+        <BarChartCard Title="Open tasks by assignee" Description="Live from the task list" Points="@(State.Team.Select(m => new ChartPoint(m.Name.Split(' ')[0], State.OpenTasksFor(m))).ToArray())" />
+        <GlassCard Title="Task completion by project">
+            @if (ProjectRows.All(r => r.Total == 0))
+            {
+                <p class="muted">No tasks yet.</p>
+            }
+            else
+            {
+                @foreach (var row in ProjectRows.Where(r => r.Total > 0))
+                {
+                    <div class="project-row">
+                        <div class="section-heading"><span>@row.Name</span><span class="muted">@row.Done of @row.Total · @row.Percent%</span></div>
+                        <FluentProgress Value="@row.Percent" Max="100" aria-label="@($"{row.Name} task completion")" />
+                    </div>
+                }
+            }
+        </GlassCard>
+        <div class="wide">
+            <GlassCard Title="Project summary">
+                <HeaderActions><span class="muted">Values behind the charts above</span></HeaderActions>
+                <ChildContent>
+                    <div class="table-scroll">
+                        <FluentDataGrid Items="ProjectRows.AsQueryable()" TGridItem="ProjectRow" GridTemplateColumns="minmax(180px, 2fr) repeat(5, minmax(100px, 1fr))">
+                            <ChildContent>
+                                <PropertyColumn Property="r => r.Name" Title="Project" Sortable="true" />
+                                <PropertyColumn Property="r => r.Status" Title="Status" Sortable="true" />
+                                <PropertyColumn Property="r => r.Progress" Title="Delivery %" Sortable="true" Align="Align.End" />
+                                <PropertyColumn Property="r => r.Open" Title="Open" Sortable="true" Align="Align.End" />
+                                <PropertyColumn Property="r => r.Overdue" Title="Overdue" Sortable="true" Align="Align.End" />
+                                <PropertyColumn Property="r => r.Done" Title="Done" Sortable="true" Align="Align.End" />
+                            </ChildContent>
+                            <EmptyContent><p class="muted">No projects yet.</p></EmptyContent>
+                        </FluentDataGrid>
+                    </div>
+                </ChildContent>
+            </GlassCard>
+        </div>
+    </div>
+</div>
+@code {
+    private TeamMember? Busiest => State.Team.Where(m => State.OpenTasksFor(m) > 0).OrderByDescending(State.OpenTasksFor).FirstOrDefault();
+
+    private List<ProjectRow> ProjectRows => State.Projects.Select(p =>
+    {
+        var tasks = State.Tasks.Where(t => t.Project == p.Name).ToList();
+        var done = tasks.Count(t => t.Done);
+        return new ProjectRow(p.Name, p.Status switch { ProjectStatus.OnTrack => "On track", ProjectStatus.AtRisk => "At risk", ProjectStatus.Blocked => "Blocked", _ => "Completed" },
+            p.Progress, tasks.Count - done, tasks.Count(t => !t.Done && t.Due < State.Today), done, tasks.Count);
+    }).ToList();
+
+    private sealed record ProjectRow(string Name, string Status, int Progress, int Open, int Overdue, int Done, int Total)
+    {
+        public int Percent => Total == 0 ? 0 : (int)Math.Round(100d * Done / Total);
+    }
+}

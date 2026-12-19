@@ -1,0 +1,11 @@
+using FluentWorkspace.Components;
+using FluentWorkspace.UI;
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+builder.Services.AddFluentWorkspace();
+builder.Services.AddScoped<FluentWorkspace.WorkspaceState>();
+var app = builder.Build();
+app.UseStaticFiles();
+app.UseAntiforgery();
+app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
+app.Run();

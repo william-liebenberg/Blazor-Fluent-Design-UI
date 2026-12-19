@@ -1,0 +1,12 @@
+# Verification checklist
+- Restore, build and pack with .NET 11; pin resolved Fluent UI dependency.
+- Run demo and navigate every route, including /components.
+- Add and complete tasks; verify overview metrics.
+- On Tasks, Projects, Calendar and Team, submit empty and invalid forms, then create items; verify validation, success and empty-filter states. Save Settings and verify the shell brand and user name update.
+- Toggle dark mode and reload; verify persistence.
+- Collapse sidebar and test at 375, 768 and 1440px widths.
+- Open command palette with Ctrl/Cmd+K, search, navigate and close with Escape.
+- Test keyboard navigation and contrast; improve dialog focus management before production.
+- Install packed library into a clean interactive Blazor host; verify CSS and JS static assets.
+
+- Run `pwsh -NoProfile -File scripts/sync-agent-skills.ps1 -Check` after agent skill changes (PowerShell 7 required).

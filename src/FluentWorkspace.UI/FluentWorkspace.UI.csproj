@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+	<PropertyGroup>
+		<PackageId>FluentWorkspace.UI</PackageId>
+		<Version>0.2.0</Version>
+		<Description>Reusable glass-inspired Fluent UI Blazor design system.</Description>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+	</PropertyGroup>
+	<ItemGroup>
+		<FrameworkReference Include="Microsoft.AspNetCore.App"/>
+		<PackageReference Include="Microsoft.FluentUI.AspNetCore.Components"/>
+		<None Include="../../README.md" Pack="true" PackagePath="/"/>
+	</ItemGroup>
+</Project>

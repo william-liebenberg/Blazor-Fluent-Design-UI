@@ -1,0 +1,2 @@
+@inject WorkspaceState State
+<ProgressCard Title="Project progress" Items="@(State.Projects.Select(p => new ProgressItem(p.Name,p.Progress)).ToArray())" />

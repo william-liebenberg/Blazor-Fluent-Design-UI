@@ -1,0 +1,7 @@
+<FluentCard Class="glass metric-card"><span class="muted">@Title</span><strong class="metric">@Value</strong><span class="muted">@Description</span>@ChildContent</FluentCard>
+@code {
+ [Parameter] public RenderFragment? ChildContent {get;set;}
+ [Parameter] public string Title {get;set;} = "";
+ [Parameter] public string Value {get;set;} = "";
+ [Parameter] public string Description {get;set;} = "";
+}

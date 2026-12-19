@@ -1,0 +1,63 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+<FluentDesignTheme Mode="@(dark ? DesignThemeModes.Dark : DesignThemeModes.Light)" />
+<div class="workspace @(dark ? "dark" : "light") @(collapsed ? "collapsed" : "")">
+    <aside class="sidebar glass">
+        <div class="brand"><span class="brand-mark">◈</span><span class="nav-label">@Brand</span></div>
+        <FluentButton Appearance="Appearance.Stealth" OnClick="@(() => collapsed = !collapsed)" aria-label="Toggle sidebar">☰</FluentButton>
+        <nav aria-label="Main navigation">
+            @foreach(var item in Links)
+            {
+                <NavLink href="@item.Path" Match="NavLinkMatch.All" class="nav-item" title="@item.Name" aria-label="@item.Name"><span class="nav-icon">@item.Icon</span><span class="nav-label">@item.Name</span></NavLink>
+            }
+        </nav>
+        @if (PinnedContent is not null) { <div class="pinned nav-label">@PinnedContent</div> }
+        <div class="profile"><FluentPersona Name="@UserName" /><span class="nav-label muted">Workspace member</span></div>
+    </aside>
+    <main class="main-area">
+        <header class="topbar"><FluentButton Appearance="Appearance.Neutral" OnClick="OpenSearch">⌕ Search · Ctrl+K</FluentButton><FluentButton Appearance="Appearance.Stealth" OnClick="ToggleTheme" aria-label="Toggle theme">@(dark ? "☀ Light" : "☾ Dark")</FluentButton></header>
+        @ChildContent
+    </main>
+    @if (searchOpen)
+    {
+        <div class="overlay" @onclick="CloseSearch"><section class="palette glass" role="dialog" aria-modal="true" aria-label="Search workspace" @onclick:stopPropagation="true">
+            <div class="section-heading"><h2>Go to page</h2><FluentButton OnClick="CloseSearch">Close</FluentButton></div>
+            <FluentTextField @bind-Value="query" Immediate="true" Placeholder="Search pages" />
+            @foreach(var item in Links.Where(x => x.Name.Contains(query, StringComparison.OrdinalIgnoreCase)))
+            { <FluentButton Appearance="Appearance.Stealth" OnClick="@(() => Go(item.Path))">@item.Name</FluentButton> }
+        </section></div>
+    }
+</div>
+@code {
+    private bool dark, collapsed, searchOpen;
+    private string query = "";
+    private DotNetObjectReference<WorkspaceShell>? reference;
+    [Parameter] public string Brand { get; set; } = "Workspace";
+    [Parameter] public string UserName { get; set; } = "Guest";
+    [Parameter] public string StorageKey { get; set; } = "fluent-workspace-theme";
+    [Parameter] public IReadOnlyList<WorkspaceLink> Links { get; set; } = [];
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? PinnedContent { get; set; }
+    private IJSObjectReference? module;
+    private IJSObjectReference? controller;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/FluentWorkspace.UI/workspace.js");
+        reference = DotNetObjectReference.Create(this);
+        controller = await module.InvokeAsync<IJSObjectReference>("attach", reference, StorageKey);
+        dark = await controller.InvokeAsync<bool>("getDark");
+        StateHasChanged();
+    }
+    private async Task ToggleTheme() { dark = !dark; if (controller is not null) await controller.InvokeVoidAsync("setDark", dark); }
+    [JSInvokable] public Task OpenSearch() => InvokeAsync(() => { searchOpen = true; query = ""; StateHasChanged(); });
+    [JSInvokable] public Task CloseSearch() => InvokeAsync(() => { searchOpen = false; StateHasChanged(); });
+    public async ValueTask DisposeAsync()
+    {
+        try { if (controller is not null) { await controller.InvokeVoidAsync("dispose"); await controller.DisposeAsync(); } if (module is not null) await module.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+        finally { reference?.Dispose(); }
+    }
+    private void Go(string path) { searchOpen = false; Navigation.NavigateTo(path); }
+}

@@ -1,0 +1,7 @@
+<GlassCard Title="@Title">
+ @foreach (var item in Items) { <div class="project-row"><div class="section-heading"><span>@item.Name</span><span class="muted">@Math.Clamp(item.Value,0,100)%</span></div><FluentProgress Value="@(Math.Clamp(item.Value,0,100))" Max="100" aria-label="@item.Name" /></div> }
+</GlassCard>
+@code {
+ [Parameter] public string Title {get;set;} = "Progress";
+ [Parameter] public IReadOnlyList<ProgressItem> Items {get;set;} = [];
+}

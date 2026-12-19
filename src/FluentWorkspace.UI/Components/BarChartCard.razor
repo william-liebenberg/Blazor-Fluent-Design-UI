@@ -1,0 +1,10 @@
+<GlassCard Title="@Title"><HeaderActions><span class="muted">@Description</span></HeaderActions><ChildContent>
+<div class="chart" role="img" aria-label="@Summary"><div class="chart-grid"></div>@foreach(var point in Points){<div class="bar-column"><div class="bar-track"><div class="bar" style="@Height(point.Value)" title="@point.Value"></div></div><span class="muted">@point.Label</span></div>}</div>
+</ChildContent></GlassCard>
+@code {
+ [Parameter] public string Title {get;set;} = "Activity";
+ [Parameter] public string? Description {get;set;}
+ [Parameter] public IReadOnlyList<ChartPoint> Points {get;set;} = [];
+ private string Summary => Title + ": " + string.Join(", ", Points.Select(p => $"{p.Label}: {p.Value}"));
+ private string Height(double value) { var max = Points.Select(p => p.Value).Where(double.IsFinite).DefaultIfEmpty(1).Max(); var percent = double.IsFinite(value) && max > 0 ? Math.Clamp(value / max * 100,0,100) : 0; return FormattableString.Invariant($"height:{percent}%"); }
+}

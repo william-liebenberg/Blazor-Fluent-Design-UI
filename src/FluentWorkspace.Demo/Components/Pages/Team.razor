@@ -1,0 +1,133 @@
+@page "/team"
+@using System.ComponentModel.DataAnnotations
+@inject WorkspaceState State
+<PageTitle>Team · @State.Settings.WorkspaceName</PageTitle>
+<PageHeader Eyebrow="WORKSPACE" Title="Team" Description="People, roles and current workload. Sample members; changes reset when you reload.">
+    <Actions><FluentButton Appearance="Appearance.Accent" OnClick="ToggleForm">@(showForm ? "Close form" : "＋ Invite member")</FluentButton></Actions>
+</PageHeader>
+<div class="page-stack">
+    <div class="metrics">
+        <MetricCard Title="Members" Value="@State.Team.Count.ToString()" Description="In this workspace" />
+        <MetricCard Title="Available now" Value="@State.Team.Count(m => m.Availability == Availability.Available).ToString()" Description="Ready to collaborate" />
+        <MetricCard Title="Open assignments" Value="@State.Team.Sum(State.OpenTasksFor).ToString()" Description="Open tasks owned by members" />
+    </div>
+
+    <StatusMessage Value="status" OnDismiss="@(() => status = null)" />
+
+    @if (showForm)
+    {
+        <GlassCard Title="Invite a member">
+            <p class="muted settings-note">Demo only: the member is kept in memory until you reload, and no email is sent.</p>
+            <EditForm Model="draft" OnValidSubmit="Invite" novalidate>
+                <DataAnnotationsValidator />
+                <div class="form-grid">
+                    <div>
+                        <FluentTextField @bind-Value="draft.Name" Label="Full name" Required="true" Maxlength="60" />
+                        <FluentValidationMessage For="() => draft.Name" />
+                    </div>
+                    <div>
+                        <FluentTextField @bind-Value="draft.Email" Label="Email" TextFieldType="TextFieldType.Email" Required="true" Maxlength="100" />
+                        <FluentValidationMessage For="() => draft.Email" />
+                    </div>
+                    <div>
+                        <FluentTextField @bind-Value="draft.Role" Label="Role" Required="true" Placeholder="e.g. Data analyst" Maxlength="40" />
+                        <FluentValidationMessage For="() => draft.Role" />
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <FluentButton Appearance="Appearance.Neutral" OnClick="ToggleForm">Cancel</FluentButton>
+                    <FluentButton Type="ButtonType.Submit" Appearance="Appearance.Accent">Add member</FluentButton>
+                </div>
+            </EditForm>
+        </GlassCard>
+    }
+
+    <GlassCard Title="Members">
+        <HeaderActions><span class="muted">@Filtered.Count() of @State.Team.Count shown</span></HeaderActions>
+        <ChildContent>
+            <div class="toolbar" role="search" aria-label="Filter members">
+                <FluentTextField @bind-Value="search" Immediate="true" TextFieldType="TextFieldType.Search" Label="Search" Placeholder="Name or role" />
+                <FluentSelect TOption="string" Label="Availability" Items="AvailabilityFilters" @bind-Value="availabilityFilter" />
+            </div>
+            <div class="table-scroll">
+                <FluentDataGrid Items="Filtered" TGridItem="TeamMember" ShowHover="true" GridTemplateColumns="minmax(220px, 2fr) minmax(150px, 1fr) minmax(220px, 1.5fr) 130px 110px">
+                    <ChildContent>
+                        <TemplateColumn Title="Member" SortBy="byName" IsDefaultSortColumn="true">
+                            <FluentPersona Name="@context.Name" ImageSize="32px" Status="@Presence(context.Availability)" StatusTitle="@context.Availability.ToString()" />
+                        </TemplateColumn>
+                        <PropertyColumn Property="m => m.Role" Sortable="true" />
+                        <TemplateColumn Title="Email"><a class="wrap-text" href="@($"mailto:{context.Email}")">@context.Email</a></TemplateColumn>
+                        <TemplateColumn Title="Availability" SortBy="byAvailability">@AvailabilityLabel(context.Availability)</TemplateColumn>
+                        <TemplateColumn Title="Open tasks" Align="Align.End">@State.OpenTasksFor(context)</TemplateColumn>
+                    </ChildContent>
+                    <EmptyContent><p class="muted">@(State.Team.Count == 0 ? "No members yet." : "No members match these filters.")</p></EmptyContent>
+                </FluentDataGrid>
+            </div>
+        </ChildContent>
+    </GlassCard>
+</div>
+@code {
+    private const string All = "All";
+    private static readonly string[] AvailabilityFilters = [All, .. Enum.GetNames<Availability>()];
+    private readonly GridSort<TeamMember> byName = GridSort<TeamMember>.ByAscending(m => m.Name);
+    private readonly GridSort<TeamMember> byAvailability = GridSort<TeamMember>.ByAscending(m => m.Availability);
+    private bool showForm;
+    private InviteDraft draft = new();
+    private string search = "", availabilityFilter = All;
+    private PageStatus? status;
+
+    private IQueryable<TeamMember> Filtered => State.Team
+        .Where(m => availabilityFilter == All || m.Availability.ToString() == availabilityFilter)
+        .Where(m => string.IsNullOrWhiteSpace(search) || m.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) || m.Role.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))
+        .AsQueryable();
+
+    private void ToggleForm()
+    {
+        showForm = !showForm;
+        if (showForm) draft = new();
+    }
+
+    private void Invite()
+    {
+        var email = draft.Email.Trim();
+        if (State.Team.Any(m => string.Equals(m.Email, email, StringComparison.OrdinalIgnoreCase)))
+        {
+            status = PageStatus.Error("Member not added", $"{email} is already a member of this workspace.");
+            return;
+        }
+        var member = new TeamMember(draft.Name.Trim(), draft.Role.Trim(), email, Availability.Offline);
+        State.Team.Add(member);
+        status = PageStatus.Success("Member added", $"{member.Name} was added until you reload. No invitation email was sent.");
+        showForm = false;
+        State.NotifyChanged();
+    }
+
+    private static PresenceStatus Presence(Availability availability) => availability switch
+    {
+        Availability.Available => PresenceStatus.Available,
+        Availability.Busy => PresenceStatus.Busy,
+        Availability.Away => PresenceStatus.Away,
+        _ => PresenceStatus.Offline
+    };
+
+    private static string AvailabilityLabel(Availability availability) => availability switch
+    {
+        Availability.Available => "● Available",
+        Availability.Busy => "◆ Busy",
+        Availability.Away => "◐ Away",
+        _ => "○ Offline"
+    };
+
+    private sealed class InviteDraft : IValidatableObject
+    {
+        [Required(ErrorMessage = "Enter a name."), StringLength(60)] public string Name { get; set; } = "";
+        [Required(ErrorMessage = "Enter an email address."), EmailAddress(ErrorMessage = "Enter a valid email address."), StringLength(100)] public string Email { get; set; } = "";
+        [Required(ErrorMessage = "Enter a role."), StringLength(40)] public string Role { get; set; } = "";
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (string.IsNullOrWhiteSpace(Name)) yield return new("Enter a name.", [nameof(Name)]);
+            if (string.IsNullOrWhiteSpace(Role)) yield return new("Enter a role.", [nameof(Role)]);
+        }
+    }
+}

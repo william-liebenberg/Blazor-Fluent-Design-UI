@@ -1,0 +1,6 @@
+@page "/components"
+<PageTitle>Component gallery</PageTitle>
+<PageHeader Title="Component gallery" Eyebrow="DESIGN SYSTEM" Description="Reusable building blocks with sample data." />
+<div class="metrics"><MetricCard Title="Revenue" Value="$42k" Description="Sample metric"/><MetricCard Title="Availability" Value="99.9%"/><MetricCard Title="Tasks" Value="12"><FluentBadge>Active</FluentBadge></MetricCard></div>
+<div class="dashboard-grid"><GlassCard Title="Surface"><HeaderActions><FluentButton Appearance="Appearance.Accent" OnClick="@(() => count++)">Click</FluentButton></HeaderActions><ChildContent><p>Button clicked @count times.</p><FluentTextField Placeholder="Example input" /></ChildContent></GlassCard><ProgressCard Items="Progress"/><div class="wide"><BarChartCard Points="Points" /></div></div>
+@code { private int count; private static readonly ProgressItem[] Progress = [new("Design",75),new("Development",40)]; private static readonly ChartPoint[] Points = [new("A",12),new("B",25),new("C",18)]; }

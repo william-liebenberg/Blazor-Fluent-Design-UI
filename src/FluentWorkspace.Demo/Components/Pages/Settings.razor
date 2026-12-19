@@ -1,0 +1,74 @@
+@page "/settings"
+@inject WorkspaceState State
+<PageTitle>Settings · @State.Settings.WorkspaceName</PageTitle>
+<PageHeader Eyebrow="WORKSPACE" Title="Settings" Description="Profile, workspace and notification preferences. Changes are kept in memory and reset when you reload." />
+<EditForm Model="draft" OnValidSubmit="Save" OnInvalidSubmit="@(() => status = PageStatus.Error("Settings not saved", "Fix the highlighted fields and try again."))" novalidate>
+    <DataAnnotationsValidator />
+    <div class="page-stack">
+        <StatusMessage Value="status" OnDismiss="@(() => status = null)" />
+        <div class="dashboard-grid">
+            <GlassCard Title="Profile">
+                <div class="form-grid">
+                    <div>
+                        <FluentTextField @bind-Value="draft.DisplayName" Label="Display name" Required="true" Maxlength="60" Immediate="true" />
+                        <FluentValidationMessage For="() => draft.DisplayName" />
+                    </div>
+                    <div>
+                        <FluentTextField @bind-Value="draft.Email" Label="Email" TextFieldType="TextFieldType.Email" Required="true" Maxlength="100" Immediate="true" />
+                        <FluentValidationMessage For="() => draft.Email" />
+                    </div>
+                </div>
+            </GlassCard>
+            <GlassCard Title="Workspace">
+                <div class="form-grid">
+                    <div>
+                        <FluentTextField @bind-Value="draft.WorkspaceName" Label="Workspace name" Required="true" Maxlength="30" Immediate="true" />
+                        <FluentValidationMessage For="() => draft.WorkspaceName" />
+                    </div>
+                    <FluentSelect TOption="string" Label="Week starts on" Items="WeekStarts" @bind-Value="draft.WeekStartsOn" />
+                </div>
+            </GlassCard>
+            <GlassCard Title="Notifications">
+                <p class="muted settings-note">Demo preferences only; no notifications are sent.</p>
+                <div class="page-stack">
+                    <FluentSwitch @bind-Value="draft.EmailDigest" Label="Daily email digest" />
+                    <FluentSwitch @bind-Value="draft.MentionAlerts" Label="Alert me when I'm mentioned" />
+                    <FluentSwitch @bind-Value="draft.WeeklySummary" Label="Weekly progress summary" />
+                </div>
+            </GlassCard>
+            <GlassCard Title="Appearance">
+                <p>Use the theme button in the top bar to switch between light and dark.</p>
+                <p class="muted">Your theme preference is stored in this browser only. Workspace data resets when the session ends.</p>
+            </GlassCard>
+        </div>
+        <div class="form-actions">
+            <FluentButton Appearance="Appearance.Neutral" OnClick="Discard" Disabled="@(!IsDirty)">Discard changes</FluentButton>
+            <FluentButton Type="ButtonType.Submit" Appearance="Appearance.Accent" Disabled="@(!IsDirty)">Save settings</FluentButton>
+        </div>
+    </div>
+</EditForm>
+@code {
+    private static readonly string[] WeekStarts = [nameof(DayOfWeek.Monday), nameof(DayOfWeek.Sunday), nameof(DayOfWeek.Saturday)];
+    private WorkspaceSettings draft = new();
+    private PageStatus? status;
+
+    private bool IsDirty => draft != State.Settings;
+
+    protected override void OnInitialized() => draft = State.Settings.Copy();
+
+    private void Save()
+    {
+        draft.DisplayName = draft.DisplayName.Trim();
+        draft.Email = draft.Email.Trim();
+        draft.WorkspaceName = draft.WorkspaceName.Trim();
+        State.SaveSettings(draft);
+        draft = State.Settings.Copy();
+        status = PageStatus.Success("Settings saved", "Your changes apply until you reload the page.");
+    }
+
+    private void Discard()
+    {
+        draft = State.Settings.Copy();
+        status = null;
+    }
+}

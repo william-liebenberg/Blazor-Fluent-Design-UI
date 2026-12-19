@@ -1,0 +1,49 @@
+# FluentWorkspace UI · 0.2.0
+A reusable Pane-inspired design system for Blazor, built on Microsoft Fluent UI. The demo targets .NET 11 Interactive Server. No business state or demo routes are included in the library.
+
+## Run the demo
+Install the .NET 11 SDK. From this directory:
+```sh
+dotnet restore FluentWorkspace.slnx
+dotnet build FluentWorkspace.slnx
+dotnet run --project src/FluentWorkspace.Demo
+```
+Open the URL printed by the host. Visit `/components` for the gallery. The demo also includes sample Overview, Tasks, Projects, Calendar, Insights, Team and Settings pages that compose the library components with Fluent forms and data grids.
+
+## Consume in another Blazor Web App
+Add a project reference to `src/FluentWorkspace.UI/FluentWorkspace.UI.csproj` or install the locally packed NuGet package. Register `builder.Services.AddFluentWorkspace();` (namespace `FluentWorkspace.UI`) instead of separately registering Fluent UI. Enable interactive server rendering in the host and render Routes interactively. Add the following to App.razor head:
+```html
+<link rel="stylesheet" href="_content/Microsoft.FluentUI.AspNetCore.Components/css/reboot.css" />
+<link rel="stylesheet" href="_content/FluentWorkspace.UI/workspace.css" />
+```
+Set body margin to zero in your host CSS. The shell loads its own JS module. Add `@using FluentWorkspace.UI` and `@using FluentWorkspace.UI.Components` to your imports. Example layout:
+```razor
+@inherits LayoutComponentBase
+<WorkspaceShell Brand="My app" UserName="Guest" Links="Links">
+    <ChildContent>@Body</ChildContent>
+</WorkspaceShell>
+@code {
+    private static readonly WorkspaceLink[] Links = [new("Home", "/", "⌂")];
+}
+```
+See docs/components.md for component contracts and theming.
+
+## Package
+```sh
+dotnet pack src/FluentWorkspace.UI -c Release -o ./artifacts
+```
+Add `artifacts` as a local NuGet source and install FluentWorkspace.UI 0.2.0. The package includes static web assets. The centrally managed Fluent UI version is pinned to 4.14.5 in `Directory.Packages.props` (Central Package Management rejects floating versions, NU1011); update it deliberately and re-verify before packing or releasing. No package has been published.
+
+## Verification and limitations
+The generation environment has no .NET SDK; compilation, package creation and browser tests have not been performed. The design remains an interpretation, not a pixel-perfect clone. The library targets net11.0; WASM compatibility is not verified. The shell assumes one instance per interactive page; its command palette is a basic dialog, without production-grade focus trapping. Demo tasks, projects, events, team members and settings are sample data held in memory per interactive circuit; they reset on reload and nothing is sent or persisted. The chart supports nonnegative values and is CSS-based. The library intentionally uses native NavLink for navigation styling. See docs/verification.md for smoke tests.
+
+## AI-assisted development
+
+Start with [AGENTS.md](AGENTS.md), [SKILLS.md](SKILLS.md) and the [design contract](docs/design-system.md). See [agent workflows](docs/agent-workflows.md) for Copilot, Claude Code and consumer repository setup.
+
+The [agent engineering handbook](docs/agents/README.md) contains the instruction architecture, repository map, artifact responsibilities, skill descriptions, design rules, example prompts and maintenance guide. Synchronize skills with PowerShell 7:
+
+```powershell
+pwsh -NoProfile -File scripts/sync-agent-skills.ps1
+pwsh -NoProfile -File scripts/sync-agent-skills.ps1 -Check
+```

@@ -1,0 +1,10 @@
+<FluentCard Class="@($"glass widget {Class}")">
+    @if (Title is not null || HeaderActions is not null) { <div class="section-heading"><h2>@Title</h2>@HeaderActions</div> }
+    @ChildContent
+</FluentCard>
+@code {
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? HeaderActions { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -1,0 +1,141 @@
+@page "/calendar"
+@using System.ComponentModel.DataAnnotations
+@inject WorkspaceState State
+<PageTitle>Calendar · @State.Settings.WorkspaceName</PageTitle>
+<PageHeader Eyebrow="WORKSPACE" Title="Calendar" Description="@($"Week of {WeekStart:d MMM} – {WeekStart.AddDays(6):d MMM yyyy}. Sample events; changes reset when you reload.")">
+    <Actions>
+        <div class="button-row">
+            <FluentButton Appearance="Appearance.Neutral" OnClick="@(() => weekOffset--)" aria-label="Previous week">‹ Previous</FluentButton>
+            <FluentButton Appearance="Appearance.Neutral" OnClick="@(() => weekOffset = 0)" Disabled="@(weekOffset == 0)">This week</FluentButton>
+            <FluentButton Appearance="Appearance.Neutral" OnClick="@(() => weekOffset++)" aria-label="Next week">Next ›</FluentButton>
+            <FluentButton Appearance="Appearance.Accent" OnClick="ToggleForm">@(showForm ? "Close form" : "＋ New event")</FluentButton>
+        </div>
+    </Actions>
+</PageHeader>
+<div class="page-stack">
+    <div class="metrics">
+        <MetricCard Title="Meetings" Value="@WeekEvents.Count().ToString()" Description="Scheduled this week" />
+        <MetricCard Title="Meeting time" Value="@MeetingHours" Description="Hours booked this week" />
+        <MetricCard Title="Tasks due" Value="@WeekTasks.Count(t => !t.Done).ToString()" Description="Open tasks due this week" />
+    </div>
+
+    <StatusMessage Value="status" OnDismiss="@(() => status = null)" />
+
+    @if (showForm)
+    {
+        <GlassCard Title="New event">
+            <EditForm Model="draft" OnValidSubmit="CreateEvent" novalidate>
+                <DataAnnotationsValidator />
+                <div class="form-grid">
+                    <div class="span-all">
+                        <FluentTextField @bind-Value="draft.Title" Label="Title" Required="true" Maxlength="80" />
+                        <FluentValidationMessage For="() => draft.Title" />
+                    </div>
+                    <div>
+                        <FluentDatePicker Label="Date" @bind-Value="draft.Date" />
+                        <FluentValidationMessage For="() => draft.Date" />
+                    </div>
+                    <div>
+                        <FluentTimePicker Label="Starts" @bind-Value="draft.Start" />
+                        <FluentValidationMessage For="() => draft.Start" />
+                    </div>
+                    <div>
+                        <FluentTimePicker Label="Ends" @bind-Value="draft.End" />
+                        <FluentValidationMessage For="() => draft.End" />
+                    </div>
+                    <FluentTextField @bind-Value="draft.Location" Label="Location" Placeholder="Teams, room or address" Maxlength="60" />
+                </div>
+                <div class="form-actions">
+                    <FluentButton Appearance="Appearance.Neutral" OnClick="ToggleForm">Cancel</FluentButton>
+                    <FluentButton Type="ButtonType.Submit" Appearance="Appearance.Accent">Add event</FluentButton>
+                </div>
+            </EditForm>
+        </GlassCard>
+    }
+
+    <div class="calendar-week">
+        @foreach (var day in Days)
+        {
+            var events = WeekEvents.Where(e => e.Date == day).OrderBy(e => e.Start).ToList();
+            var tasks = WeekTasks.Where(t => t.Due == day).OrderBy(t => t.Done).ToList();
+            <GlassCard Title="@day.ToString("dddd d MMM")" Class="@(day == State.Today ? "today" : null)">
+                <HeaderActions>@if (day == State.Today) { <FluentBadge Appearance="Appearance.Accent">Today</FluentBadge> }</HeaderActions>
+                <ChildContent>
+                    @if (events.Count == 0 && tasks.Count == 0)
+                    {
+                        <p class="muted">Nothing scheduled.</p>
+                    }
+                    @foreach (var item in events)
+                    {
+                        <div class="agenda-item">
+                            <span class="agenda-time">@item.Start.ToString("HH:mm")–@item.End.ToString("HH:mm")</span>
+                            <div class="wrap-text"><strong>@item.Title</strong><div class="muted">@item.Location</div></div>
+                        </div>
+                    }
+                    @foreach (var task in tasks)
+                    {
+                        <div class="agenda-item">
+                            <span class="agenda-time">@(task.Done ? "✓ Done" : "☐ Due")</span>
+                            <div class="wrap-text"><span class="@(task.Done ? "done" : "")">@task.Name</span><div class="muted">@task.Project · @task.Assignee</div></div>
+                        </div>
+                    }
+                </ChildContent>
+            </GlassCard>
+        }
+    </div>
+</div>
+@code {
+    private int weekOffset;
+    private bool showForm;
+    private EventDraft draft = new();
+    private PageStatus? status;
+
+    private DateOnly WeekStart
+    {
+        get
+        {
+            var first = Enum.TryParse<DayOfWeek>(State.Settings.WeekStartsOn, out var parsed) ? parsed : DayOfWeek.Monday;
+            var diff = ((int)State.Today.DayOfWeek - (int)first + 7) % 7;
+            return State.Today.AddDays(-diff + weekOffset * 7);
+        }
+    }
+
+    private IEnumerable<DateOnly> Days => Enumerable.Range(0, 7).Select(WeekStart.AddDays);
+    private IEnumerable<CalendarEvent> WeekEvents => State.Events.Where(e => e.Date >= WeekStart && e.Date <= WeekStart.AddDays(6));
+    private IEnumerable<WorkItem> WeekTasks => State.Tasks.Where(t => t.Due >= WeekStart && t.Due <= WeekStart.AddDays(6));
+    private string MeetingHours => WeekEvents.Sum(e => (e.End - e.Start).TotalHours).ToString("0.#");
+
+    private void ToggleForm()
+    {
+        showForm = !showForm;
+        if (!showForm) return;
+        var date = State.Today.ToDateTime(TimeOnly.MinValue);
+        draft = new() { Date = date, Start = date.AddHours(10), End = date.AddHours(10.5), Location = "Teams" };
+    }
+
+    private void CreateEvent()
+    {
+        var date = DateOnly.FromDateTime(draft.Date!.Value);
+        var item = new CalendarEvent(draft.Title.Trim(), date, TimeOnly.FromDateTime(draft.Start!.Value), TimeOnly.FromDateTime(draft.End!.Value), string.IsNullOrWhiteSpace(draft.Location) ? "No location" : draft.Location.Trim());
+        State.Events.Add(item);
+        weekOffset = (int)Math.Floor((date.DayNumber - WeekStart.AddDays(-weekOffset * 7).DayNumber) / 7d);
+        status = PageStatus.Success("Event added", $"“{item.Title}” on {date:dddd d MMM} at {item.Start:HH:mm}.");
+        showForm = false;
+        State.NotifyChanged();
+    }
+
+    private sealed class EventDraft : IValidatableObject
+    {
+        [Required(ErrorMessage = "Enter a title."), StringLength(80)] public string Title { get; set; } = "";
+        [Required(ErrorMessage = "Choose a date.")] public DateTime? Date { get; set; }
+        [Required(ErrorMessage = "Choose a start time.")] public DateTime? Start { get; set; }
+        [Required(ErrorMessage = "Choose an end time.")] public DateTime? End { get; set; }
+        [StringLength(60)] public string? Location { get; set; }
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (string.IsNullOrWhiteSpace(Title)) yield return new("Enter a title.", [nameof(Title)]);
+            if (Start is { } start && End is { } end && TimeOnly.FromDateTime(end) <= TimeOnly.FromDateTime(start)) yield return new("The event must end after it starts.", [nameof(End)]);
+        }
+    }
+}
