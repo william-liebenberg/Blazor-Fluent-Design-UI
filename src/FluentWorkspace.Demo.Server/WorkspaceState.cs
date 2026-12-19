@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 
-namespace FluentWorkspace;
+namespace FluentWorkspace.Demo.Server;
 
 // Demo-only, in-memory state scoped to a Blazor circuit (reset on reload). All content is sample data; nothing is persisted.
 public sealed class WorkspaceState

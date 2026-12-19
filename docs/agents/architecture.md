@@ -50,7 +50,7 @@ docs/
   verification.md
 scripts/sync-agent-skills.ps1
 src/FluentWorkspace.UI/     # reusable RCL
-src/FluentWorkspace.Demo/   # Interactive Server host and business state
+src/FluentWorkspace.Demo.Server/     # Interactive Server host and business state
 src/FluentWorkspace.Demo.Wasm/       # standalone WebAssembly demo (same pages, data from the API)
 src/FluentWorkspace.Demo.Api/        # demo Web API with per-session in-memory sample data
 src/FluentWorkspace.Demo.Contracts/  # DTOs and typed client shared by the API and the WebAssembly demo

@@ -1,4 +1,4 @@
-<Solution><Project Path="src/FluentWorkspace.UI/FluentWorkspace.UI.csproj" /><Project Path="src/FluentWorkspace.Demo/FluentWorkspace.Demo.csproj" />
+<Solution><Project Path="src/FluentWorkspace.UI/FluentWorkspace.UI.csproj" /><Project Path="src/FluentWorkspace.Demo.Server/FluentWorkspace.Demo.Server.csproj" />
   <Project Path="src/FluentWorkspace.Demo.Contracts/FluentWorkspace.Demo.Contracts.csproj" />
   <Folder Name="/src/" />
   <Folder Name="/tests/">

@@ -38,7 +38,7 @@ Install the .NET 11 SDK. From this directory:
 ```sh
 dotnet restore FluentWorkspace.slnx
 dotnet build FluentWorkspace.slnx
-dotnet run --project src/FluentWorkspace.Demo
+dotnet run --project src/FluentWorkspace.Demo.Server
 ```
 Open the URL printed by the host. Visit `/components` for the gallery. The demo also includes sample Overview, Tasks, Projects, Calendar, Insights, Team and Settings pages that compose the library components with Fluent forms and data grids.
 

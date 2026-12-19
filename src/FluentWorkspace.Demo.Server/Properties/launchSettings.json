@@ -1,6 +1,6 @@
 {
   "profiles": {
-    "FluentWorkspace.Demo": {
+    "FluentWorkspace.Demo.Server": {
       "commandName": "Project",
       "launchBrowser": true,
       "environmentVariables": {

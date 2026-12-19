@@ -1,11 +1,12 @@
-using FluentWorkspace.Components;
+using FluentWorkspace.Demo.Server;
+using FluentWorkspace.Demo.Server.Components;
 using FluentWorkspace.UI;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddFluentWorkspace();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<IWorkspaceCookieReader, FluentWorkspace.RequestCookieReader>();
-builder.Services.AddScoped<FluentWorkspace.WorkspaceState>();
+builder.Services.AddScoped<IWorkspaceCookieReader, RequestCookieReader>();
+builder.Services.AddScoped<WorkspaceState>();
 var app = builder.Build();
 app.UseStaticFiles();
 app.UseAntiforgery();

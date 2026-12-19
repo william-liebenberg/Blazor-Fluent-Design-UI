@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 	<PropertyGroup>
-		<RootNamespace>FluentWorkspace</RootNamespace>
+		<RootNamespace>FluentWorkspace.Demo.Server</RootNamespace>
 	</PropertyGroup>
 	<ItemGroup>
 		<ProjectReference Include="../FluentWorkspace.UI/FluentWorkspace.UI.csproj"/>
