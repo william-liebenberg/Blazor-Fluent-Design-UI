@@ -1,4 +1,11 @@
 <Solution><Project Path="src/FluentWorkspace.UI/FluentWorkspace.UI.csproj" /><Project Path="src/FluentWorkspace.Demo/FluentWorkspace.Demo.csproj" />
+  <Project Path="src/FluentWorkspace.Demo.Contracts/FluentWorkspace.Demo.Contracts.csproj" />
+  <Folder Name="/src/" />
+  <Folder Name="/tests/">
+    <Project Path="tests/FluentWorkspace.Demo.Api.Tests/FluentWorkspace.Demo.Api.Tests.csproj" />
+  </Folder>
+  <Project Path="src/FluentWorkspace.Demo.Api/FluentWorkspace.Demo.Api.csproj" />
+  <Project Path="src/FluentWorkspace.Demo.Wasm/FluentWorkspace.Demo.Wasm.csproj" />
   <Project Path="tests/FluentWorkspace.UI.ComponentTests/FluentWorkspace.UI.ComponentTests.csproj" />
   <Project Path="tests/FluentWorkspace.UI.Tests/FluentWorkspace.UI.Tests.csproj" />
 </Solution>

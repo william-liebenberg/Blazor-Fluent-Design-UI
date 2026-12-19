@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FluentWorkspace · WebAssembly demo</title>
+    <base href="/" />
+    <script src="boot.js"></script>
+    <link rel="preload" id="webassembly" />
+    <link rel="stylesheet" href="_content/Microsoft.FluentUI.AspNetCore.Components/css/reboot.css" />
+    <link rel="stylesheet" href="_content/Microsoft.FluentUI.AspNetCore.Components/Microsoft.FluentUI.AspNetCore.Components.bundle.scp.css" />
+    <link rel="stylesheet" href="_content/FluentWorkspace.UI/workspace.css" />
+    <link rel="stylesheet" href="app.css" />
+    <script type="importmap"></script>
+</head>
+<body>
+    <div id="app">
+        <main class="boot-screen" aria-busy="true">
+            <div class="boot-card" role="status">
+                <svg class="boot-progress" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+                    <circle r="24" cx="28" cy="28" />
+                    <circle r="24" cx="28" cy="28" />
+                </svg>
+                <p>Loading the workspace… <span class="boot-percent"></span></p>
+            </div>
+        </main>
+    </div>
+
+    <div id="blazor-error-ui" role="alert">
+        Something went wrong. Reload the page to continue.
+        <a href="." class="reload">Reload</a>
+        <span class="dismiss" role="button" tabindex="0" aria-label="Dismiss">✕</span>
+    </div>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+</body>
+</html>

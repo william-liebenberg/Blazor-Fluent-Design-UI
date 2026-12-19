@@ -1,0 +1,2 @@
+@inject WorkspaceState State
+<BarChartCard Title="Weekly activity" Description="Last 7 days · sample data" Points="@(State.Insights.WeeklyActivity.Select(p => new ChartPoint(p.Label, p.Value)).ToArray())" />

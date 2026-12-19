@@ -1,0 +1,60 @@
+body { margin: 0; }
+
+/* Fluent brand tokens come from the active workspace theme (see WorkspaceThemePalette.Brand). */
+
+/* Stagger entrance order for demo-only grids (the library already indexes .metrics and .dashboard-grid). */
+.workspace :is(.page-stack, .card-grid) > :nth-child(2) { --fw-i: 1; }
+.workspace :is(.page-stack, .card-grid) > :nth-child(3) { --fw-i: 2; }
+.workspace :is(.page-stack, .card-grid) > :nth-child(4) { --fw-i: 3; }
+.workspace :is(.page-stack, .card-grid) > :nth-child(5) { --fw-i: 4; }
+.workspace :is(.page-stack, .card-grid) > :nth-child(n + 6) { --fw-i: 5; }
+
+/* Demo page layouts. Scoped to the shell and built on its semantic tokens so both themes follow. */
+.workspace .page-stack { display: grid; gap: 16px; min-width: 0; }
+.workspace .page-stack > .metrics { margin: 0; }
+.workspace .button-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.workspace .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 12px; }
+.workspace .toolbar > * { flex: 1 1 180px; min-width: 0; }
+.workspace .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; }
+.workspace .form-grid .span-all { grid-column: 1 / -1; }
+.workspace :is(.form-grid, .toolbar) :is(fluent-field, fluent-text-input, fluent-dropdown, fluent-textarea) { width: 100%; }
+.workspace .form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.workspace .table-scroll { overflow-x: auto; min-width: 0; }
+.workspace .dashboard-grid > .wide { min-width: 0; }
+.workspace .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; }
+.workspace .card-grid > * { min-width: 0; }
+.workspace .meta-list { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; margin: 16px 0 0; font-size: 14px; }
+.workspace .meta-list dt { color: var(--muted); }
+.workspace .meta-list dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.workspace .project-card fluent-progress-bar { width: 100%; margin-top: 8px; }
+.workspace .member-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.workspace .wrap-text { overflow-wrap: anywhere; }
+.workspace .due.overdue { box-shadow: inset 0 0 0 1px var(--fw-accent, var(--accent)); }
+.workspace .settings-note { margin: 0 0 12px; }
+.workspace .gallery-section { margin-top: 32px; }
+.workspace .gallery-section > .section-heading { flex-wrap: wrap; }
+.workspace .gallery-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.workspace .gallery-section .fw-status { margin-bottom: 16px; }
+
+@media (max-width: 600px) {
+  .workspace .page-heading { flex-wrap: wrap; }
+  .workspace .form-actions > * { flex: 1 1 auto; }
+}
+
+/* WebAssembly host: boot screen before .NET starts (outside the shell, so it uses the shell's default colours), the in-shell
+   loading state while the demo API responds, and Blazor's unhandled-error bar. */
+html.fw-boot-light { --boot-bg: #eef0fa; --boot-ink: #1f2640; --boot-accent: #6d5dfc; --boot-track: #5a64a024; color-scheme: light; }
+html.fw-boot-dark { --boot-bg: #0a0f1f; --boot-ink: #eef0ff; --boot-accent: #a59bff; --boot-track: #ffffff1a; color-scheme: dark; }
+html:is(.fw-boot-light, .fw-boot-dark) body { background: var(--boot-bg); }
+.boot-screen { min-height: 100vh; display: grid; place-items: center; font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif; color: var(--boot-ink, #1f2640); }
+.boot-card { display: grid; justify-items: center; gap: 12px; font-size: 14px; }
+.boot-progress circle { fill: none; stroke: var(--boot-track, #5a64a024); stroke-width: 5; }
+.boot-progress circle:last-child { stroke: var(--boot-accent, #6d5dfc); stroke-linecap: round; stroke-dasharray: calc(var(--blazor-load-percentage, 0%) * 2.693) 500%; /* 2πr ÷ normalised viewport diagonal (56px) */ transform: rotate(-90deg); transform-origin: center; transition: stroke-dasharray .2s ease; }
+.boot-percent::after { content: var(--blazor-load-percentage-text, ""); }
+
+.workspace .load-state { display: flex; align-items: center; gap: 12px; padding: 22px; }
+.workspace .load-state p { margin: 0; }
+
+#blazor-error-ui { display: none; position: fixed; inset: auto 0 0; z-index: 1000; padding: 12px 20px; background: #fff4ce; color: #3b2f00; box-shadow: 0 -1px 4px #0003; font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif; }
+#blazor-error-ui .reload { margin-inline: 8px; color: inherit; }
+#blazor-error-ui .dismiss { cursor: pointer; position: absolute; right: 16px; top: 10px; }

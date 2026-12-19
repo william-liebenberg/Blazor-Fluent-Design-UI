@@ -1,0 +1,198 @@
+@page "/tasks"
+@using System.ComponentModel.DataAnnotations
+@inject WorkspaceState State
+<PageTitle>Tasks · @State.Settings.WorkspaceName</PageTitle>
+<PageHeader Eyebrow="WORKSPACE" Title="Tasks" Description="Plan, assign and complete work across projects. Sample data from the demo API; changes reset when you reload.">
+    <Actions><FluentButton Appearance="ButtonAppearance.Primary" OnClick="ToggleForm">@(showForm ? "Close form" : "＋ New task")</FluentButton></Actions>
+</PageHeader>
+<div class="page-stack">
+    <div class="metrics">
+        <MetricCard Title="Open" Value="@State.Open.ToString()" Description="Assigned across the team" />
+        <MetricCard Title="Due today" Value="@State.Tasks.Count(t => !t.Done && t.Due == State.Today).ToString()" Description="Still to finish today" />
+        <MetricCard Title="Overdue" Value="@State.Overdue.ToString()" Description="@(State.Overdue == 0 ? "Everything is on schedule" : "Past their due date")" />
+    </div>
+
+    <StatusMessage Value="status" OnDismiss="@(() => status = null)">
+        <Actions>@if (lastDeleted is not null) { <FluentButton Appearance="ButtonAppearance.Default" OnClick="UndoDelete" Disabled="busy">Undo</FluentButton> }</Actions>
+    </StatusMessage>
+
+    @if (showForm)
+    {
+        <GlassCard Title="New task">
+            <EditForm Model="draft" OnValidSubmit="CreateTask" novalidate>
+                <DataAnnotationsValidator />
+                <div class="form-grid">
+                    <div class="span-all">
+                        <FluentTextInput @bind-Value="draft.Name" Label="Task name" Required="true" Placeholder="What needs doing?" MaxLength="120" />
+                    </div>
+                    <FluentSelect TOption="string" TValue="string" Label="Project" Items="ProjectNames" @bind-Value="draft.Project" />
+                    <FluentSelect TOption="string" TValue="string" Label="Assignee" Items="MemberNames" @bind-Value="draft.Assignee" />
+                    <FluentSelect TOption="string" TValue="string" Label="Priority" Items="PriorityNames" @bind-Value="draft.Priority" />
+                    <div>
+                        <FluentDatePicker TValue="DateTime?" Label="Due date" @bind-Value="draft.Due" />
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <FluentButton Appearance="ButtonAppearance.Default" OnClick="ToggleForm" Disabled="busy">Cancel</FluentButton>
+                    <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="busy">@(busy ? "Creating…" : "Create task")</FluentButton>
+                </div>
+            </EditForm>
+        </GlassCard>
+    }
+
+    <GlassCard Title="All tasks">
+        <HeaderActions><span class="muted">@Filtered.Count() of @State.Tasks.Count shown</span></HeaderActions>
+        <ChildContent>
+            <div class="toolbar" role="search" aria-label="Filter tasks">
+                <FluentTextInput @bind-Value="search" Immediate="true" TextInputType="TextInputType.Search" Label="Search" Placeholder="Filter by task name" />
+                <FluentSelect TOption="string" TValue="string" Label="Status" Items="StatusFilters" @bind-Value="statusFilter" />
+                <FluentSelect TOption="string" TValue="string" Label="Project" Items="ProjectFilters" @bind-Value="projectFilter" />
+            </div>
+            <div class="table-scroll">
+                <FluentDataGrid Items="Filtered" TGridItem="WorkItem" ShowHover="true" GridTemplateColumns="64px minmax(200px, 2fr) minmax(140px, 1fr) minmax(130px, 1fr) 120px minmax(150px, 1fr) 100px">
+                    <ChildContent>
+                        <TemplateColumn Title="Done" Align="DataGridCellAlignment.Center">
+                            <FluentCheckbox Value="context.Done" ValueChanged="@((bool value) => SetDone(context, value))" AriaLabel="@($"Mark {context.Name} as {(context.Done ? "not done" : "done")}")" />
+                        </TemplateColumn>
+                        <TemplateColumn Title="Task" SortBy="byName"><span class="wrap-text @(context.Done ? "done" : "")">@context.Name</span></TemplateColumn>
+                        <PropertyColumn Property="t => t.Project" Sortable="true" />
+                        <PropertyColumn Property="t => t.Assignee" Sortable="true" />
+                        <TemplateColumn Title="Priority" SortBy="byPriority"><FluentBadge Appearance="@(context.Priority == TaskPriority.High ? BadgeAppearance.Filled : BadgeAppearance.Tint)" Color="@(context.Priority == TaskPriority.High ? BadgeColor.Brand : BadgeColor.Informative)" Content="@PriorityLabel(context.Priority)" /></TemplateColumn>
+                        <TemplateColumn Title="Due" SortBy="byDue" IsDefaultSortColumn="true"><span class="due @(IsOverdue(context) ? "overdue" : "")">@State.DueLabel(context.Due)</span></TemplateColumn>
+                        <TemplateColumn Title="Actions" Align="DataGridCellAlignment.End">
+                            <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="@(() => Delete(context))" Disabled="busy" aria-label="@($"Delete {context.Name}")">Delete</FluentButton>
+                        </TemplateColumn>
+                    </ChildContent>
+                    <EmptyContent><p class="muted">@(State.Tasks.Count == 0 ? "No tasks yet. Create one to get started." : "No tasks match these filters.")</p></EmptyContent>
+                </FluentDataGrid>
+            </div>
+        </ChildContent>
+    </GlassCard>
+</div>
+@code {
+    private const string All = "All";
+    private static readonly string[] StatusFilters = [All, "Open", "Completed"];
+    private static readonly string[] PriorityNames = Enum.GetNames<TaskPriority>();
+    private readonly GridSort<WorkItem> byName = GridSort<WorkItem>.ByAscending(t => t.Name);
+    private readonly GridSort<WorkItem> byPriority = GridSort<WorkItem>.ByDescending(t => t.Priority);
+    private readonly GridSort<WorkItem> byDue = GridSort<WorkItem>.ByAscending(t => t.Due);
+
+    [SupplyParameterFromQuery(Name = "project")] public string? ProjectQuery { get; set; }
+
+    private bool showForm, busy;
+    private TaskDraft draft = new();
+    private string search = "", statusFilter = All, projectFilter = All;
+    private PageStatus? status;
+    private (WorkItem Item, int Index)? lastDeleted;
+
+    private IEnumerable<string> ProjectNames => State.Projects.Select(p => p.Name);
+    private IEnumerable<string> MemberNames => State.Team.Select(m => m.Name);
+    private IEnumerable<string> ProjectFilters => ProjectNames.Prepend(All);
+
+    private IQueryable<WorkItem> Filtered => State.Tasks
+        .Where(t => statusFilter == All || (statusFilter == "Completed") == t.Done)
+        .Where(t => projectFilter == All || t.Project == projectFilter)
+        .Where(t => string.IsNullOrWhiteSpace(search) || t.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))
+        .AsQueryable();
+
+    protected override void OnParametersSet()
+    {
+        if (ProjectQuery is not null && State.Projects.Any(p => p.Name == ProjectQuery)) projectFilter = ProjectQuery;
+    }
+
+    private void ToggleForm()
+    {
+        showForm = !showForm;
+        if (showForm) draft = NewDraft();
+    }
+
+    private TaskDraft NewDraft() => new()
+    {
+        Project = State.Projects.FirstOrDefault()?.Name ?? "General",
+        Assignee = State.Team.Any(m => m.Name == State.Settings.DisplayName) ? State.Settings.DisplayName : State.Team.FirstOrDefault()?.Name ?? "",
+        Due = State.Today.AddDays(1).ToDateTime(TimeOnly.MinValue),
+        Today = State.Today
+    };
+
+    // The draft is kept when the API rejects it, so nothing typed is lost.
+    private async Task CreateTask()
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            var item = await State.AddTaskAsync(new NewTaskRequest
+            {
+                Name = draft.Name.Trim(),
+                Due = DateOnly.FromDateTime(draft.Due!.Value),
+                Project = draft.Project,
+                Priority = Enum.Parse<TaskPriority>(draft.Priority),
+                Assignee = draft.Assignee
+            });
+            lastDeleted = null;
+            status = PageStatus.Success("Task created", $"“{item.Name}” is due {State.DueLabel(item.Due).ToLowerInvariant()}.");
+            showForm = false;
+        }
+        catch (WorkspaceApiException e) { status = PageStatus.Error("Task not created", e.Summary); }
+        finally { busy = false; }
+    }
+
+    private async Task SetDone(WorkItem task, bool value)
+    {
+        try { await State.SetDoneAsync(task, value); }
+        catch (WorkspaceApiException e) { status = PageStatus.Error("Task not updated", e.Summary); }
+    }
+
+    private async Task Delete(WorkItem task)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            var index = await State.DeleteTaskAsync(task);
+            lastDeleted = (task, index);
+            status = PageStatus.Success("Task deleted", $"“{task.Name}” was removed.");
+        }
+        catch (WorkspaceApiException e) { status = PageStatus.Error("Task not deleted", e.Summary); }
+        finally { busy = false; }
+    }
+
+    private async Task UndoDelete()
+    {
+        if (busy || lastDeleted is not { } deleted) return;
+        busy = true;
+        try
+        {
+            await State.RestoreTaskAsync(deleted.Item, deleted.Index);
+            lastDeleted = null;
+            status = PageStatus.Success("Task restored", $"“{deleted.Item.Name}” is back on the list.");
+        }
+        catch (WorkspaceApiException e) { status = PageStatus.Error("Task not restored", e.Summary); }
+        finally { busy = false; }
+    }
+
+    private bool IsOverdue(WorkItem task) => !task.Done && task.Due < State.Today;
+
+    private static string PriorityLabel(TaskPriority priority) => priority switch
+    {
+        TaskPriority.High => "▲ High",
+        TaskPriority.Medium => "● Medium",
+        _ => "▽ Low"
+    };
+
+    private sealed class TaskDraft : IValidatableObject
+    {
+        [Required(ErrorMessage = "Enter a task name."), StringLength(120)] public string Name { get; set; } = "";
+        [Required] public string Project { get; set; } = "";
+        [Required] public string Assignee { get; set; } = "";
+        [Required] public string Priority { get; set; } = nameof(TaskPriority.Medium);
+        [Required(ErrorMessage = "Choose a due date.")] public DateTime? Due { get; set; }
+        public DateOnly Today { get; init; }
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (string.IsNullOrWhiteSpace(Name)) yield return new("Enter a task name.", [nameof(Name)]);
+            if (Due is { } due && DateOnly.FromDateTime(due) < Today) yield return new("The due date can't be in the past.", [nameof(Due)]);
+        }
+    }
+}

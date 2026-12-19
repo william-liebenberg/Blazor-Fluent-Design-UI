@@ -25,7 +25,7 @@ export function attach(reference, key) {
  return {
   getDark(){try{const v=localStorage.getItem(key);return v===null?null:v==='true'}catch{return null}},
   setDark(value){try{localStorage.setItem(key,String(value))}catch{}},
-  // Mirrors the display preference into a cookie so the server can prerender the right mode and theme. Not sensitive.
+  // Mirrors the display preference into a cookie so the first render (server prerendering or WebAssembly) uses the right mode and theme. Not sensitive.
   remember(value){try{document.cookie=`${encodeURIComponent(key)}=${encodeURIComponent(value)}; path=/; max-age=31536000; samesite=lax${location.protocol==='https:'?'; secure':''}`}catch{}},
   beginThemeChange: begin,
   endThemeChange: end,

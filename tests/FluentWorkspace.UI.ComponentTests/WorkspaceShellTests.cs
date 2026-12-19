@@ -2,6 +2,7 @@ using Bunit.TestDoubles;
 using FluentWorkspace.UI.Components;
 using FluentWorkspace.UI.Testing;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FluentWorkspace.UI.ComponentTests;
 
@@ -10,9 +11,13 @@ public class WorkspaceShellTests : WorkspaceTestContext
     // The shell reads RendererInfo to decide when entrance motion is safe; the demo runs Interactive Server.
     public WorkspaceShellTests()
     {
+        Services.AddSingleton<IWorkspaceCookieReader>(Cookies);
         PersistentState = AddBunitPersistentComponentState();
         SetRendererInfo(new RendererInfo("Server", isInteractive: true));
     }
+
+    // Stands in for the host's cookie reader (WebAssembly's document.cookie or the server request); empty unless a test adds cookies.
+    private FakeCookieReader Cookies { get; } = new();
 
     // Stands in for state handed from prerendering to the interactive render.
     private BunitPersistentComponentState PersistentState { get; }
@@ -166,6 +171,58 @@ public class WorkspaceShellTests : WorkspaceTestContext
         Assert.Equal(themeId, workspace.GetAttribute("data-fw-theme"));
         Assert.Contains(mode, workspace.ClassList);
         Assert.Contains($"color-scheme:{mode};", ThemeCss(cut));
+    }
+
+    [Fact]
+    public void First_render_uses_the_cookie_reader_when_nothing_was_prerendered()
+    {
+        Cookies.Values["contoso-shell"] = "1.1.ember";
+        SetupController(storedDark: null, browserResponds: false);
+
+        var cut = Render<WorkspaceShell>(p => p.Add(x => x.StorageKey, "contoso-shell"));
+
+        var workspace = cut.Find(".workspace");
+        Assert.Equal("ember", workspace.GetAttribute("data-fw-theme"));
+        Assert.Contains("dark", workspace.ClassList);
+        Assert.Equal(["contoso-shell"], Cookies.Requested);
+    }
+
+    [Fact]
+    public void Prerendered_preference_takes_precedence_over_the_cookie_reader()
+    {
+        Cookies.Values["fluent-workspace-theme"] = "1.1.ember";
+        PersistentState.Persist("fw-shell:fluent-workspace-theme", "0.0.ocean");
+        SetupController(storedDark: null, browserResponds: false);
+
+        var cut = Render<WorkspaceShell>();
+
+        Assert.Equal("ocean", cut.Find(".workspace").GetAttribute("data-fw-theme"));
+        Assert.Empty(Cookies.Requested);
+    }
+
+    [Fact]
+    public void Cookie_preference_is_handed_to_the_interactive_render()
+    {
+        Cookies.Values["fluent-workspace-theme"] = "1.0.ocean";
+        SetupController(storedDark: null, browserResponds: false);
+        Render<WorkspaceShell>();
+
+        PersistentState.TriggerOnPersisting();
+
+        Assert.True(PersistentState.TryTake<string>("fw-shell:fluent-workspace-theme", out var persisted));
+        Assert.Equal("1.0.ocean", persisted);
+    }
+
+    private sealed class FakeCookieReader : IWorkspaceCookieReader
+    {
+        public Dictionary<string, string> Values { get; } = [];
+        public List<string> Requested { get; } = [];
+
+        public string? Read(string name)
+        {
+            Requested.Add(name);
+            return Values.GetValueOrDefault(name);
+        }
     }
 
     [Fact]

@@ -1,7 +1,34 @@
+using Microsoft.FluentUI.AspNetCore.Components;
+
 namespace FluentWorkspace.UI;
 public sealed record WorkspaceLink(string Name, string Path, string Icon = "•");
 public sealed record ProgressItem(string Name, int Value);
 public sealed record ChartPoint(string Label, double Value);
+
+/// <summary>The outcome of a page action, shown by <see cref="Components.StatusMessage"/>.</summary>
+public sealed record PageStatus(MessageBarIntent Intent, string Title, string Detail = "")
+{
+    public static PageStatus Success(string title, string detail = "") => new(MessageBarIntent.Success, title, detail);
+    public static PageStatus Error(string title, string detail = "") => new(MessageBarIntent.Error, title, detail);
+    public static PageStatus Warning(string title, string detail = "") => new(MessageBarIntent.Warning, title, detail);
+    public static PageStatus Info(string title, string detail = "") => new(MessageBarIntent.Info, title, detail);
+}
+
+/// <summary>An item in <see cref="Components.ChecklistCard"/>. <paramref name="Id"/> must be unique in the list; <paramref name="Meta"/> is optional badge text such as a due date.</summary>
+public sealed record ChecklistItem(string Id, string Text, bool Done = false, string? Meta = null);
+
+/// <summary>Raised by <see cref="Components.ChecklistCard"/> when the user ticks or clears an item. The card does not change the item; update <c>Items</c>.</summary>
+public sealed record ChecklistItemToggle(ChecklistItem Item, bool Done);
+
+/// <summary>
+/// Raised by <see cref="Components.ChecklistCard"/> when the user adds an item. <see cref="Text"/> is trimmed and never blank. Set
+/// <see cref="Cancel"/> when the item was not added (for example when saving failed) to keep the add row open with the typed text.
+/// </summary>
+public sealed class ChecklistAddEventArgs(string text)
+{
+    public string Text { get; } = text;
+    public bool Cancel { get; set; }
+}
 
 /// <summary>A slice of a <see cref="Components.DonutChartCard"/>. Negative or non-finite values count as zero.</summary>
 public sealed record ChartSegment(string Label, double Value);

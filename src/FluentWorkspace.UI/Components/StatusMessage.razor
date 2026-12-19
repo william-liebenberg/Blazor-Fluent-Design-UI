@@ -1,0 +1,28 @@
+@* The live region is always rendered so screen readers announce messages when they appear. *@
+<div class="fw-status @Class" role="status" aria-live="polite">
+    @if (Value is not null)
+    {
+        <div class="fw-status-row">
+            <FluentMessageBar Intent="Value.Intent" Title="@Value.Title" AllowDismiss="false">@Value.Detail</FluentMessageBar>
+            @Actions
+            @if (OnDismiss.HasDelegate)
+            {
+                <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="OnDismiss" aria-label="@DismissLabel">@DismissText</FluentButton>
+            }
+        </div>
+    }
+</div>
+@code {
+    /// <summary>The message to show; null renders only the (empty) live region.</summary>
+    [Parameter] public PageStatus? Value { get; set; }
+
+    /// <summary>Extra buttons rendered beside the message, for example Undo.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>Shows a Dismiss button when set; the consumer clears <see cref="Value"/>.</summary>
+    [Parameter] public EventCallback OnDismiss { get; set; }
+
+    [Parameter] public string DismissText { get; set; } = "Dismiss";
+    [Parameter] public string DismissLabel { get; set; } = "Dismiss message";
+    [Parameter] public string? Class { get; set; }
+}

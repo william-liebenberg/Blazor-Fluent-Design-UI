@@ -33,4 +33,4 @@ Use the vivid glass language (frosted cards over drifting ambient glows, violetâ
 - Update gallery and docs for public API changes. Report assumptions, changed files, actual checks, failures and unverified items.
 - Do not publish, push, introduce dependencies or break public APIs without authorization.
 
-Known baseline limitations: Interactive Server only verified by design, not execution; WASM untested; Fluent UI Blazor pinned to 5.1.0 (update deliberately); command palette needs improved focus management. See README and verification checklist.
+Known baseline limitations: Interactive Server and standalone WebAssembly demos verified in the browser; Interactive Auto and hosted WebAssembly untested; Fluent UI Blazor pinned to 5.1.0 (update deliberately); command palette needs improved focus management. See README and verification checklist.

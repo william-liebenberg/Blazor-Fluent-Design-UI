@@ -1,0 +1,152 @@
+@page "/projects"
+@using System.ComponentModel.DataAnnotations
+@inject WorkspaceState State
+<PageTitle>Projects · @State.Settings.WorkspaceName</PageTitle>
+<PageHeader Eyebrow="WORKSPACE" Title="Projects" Description="Track delivery health, ownership and open work. Sample data from the demo API; changes reset when you reload.">
+    <Actions><FluentButton Appearance="ButtonAppearance.Primary" OnClick="ToggleForm">@(showForm ? "Close form" : "＋ New project")</FluentButton></Actions>
+</PageHeader>
+<div class="page-stack">
+    <div class="metrics">
+        <MetricCard Title="Active projects" Value="@State.Projects.Count(p => p.Status != ProjectStatus.Completed).ToString()" Description="In delivery right now" />
+        <MetricCard Title="Need attention" Value="@State.Projects.Count(p => p.Status is ProjectStatus.AtRisk or ProjectStatus.Blocked).ToString()" Description="At risk or blocked" />
+        <MetricCard Title="Average progress" Value="@($"{AverageProgress}%")" Description="Across all projects" />
+    </div>
+
+    <StatusMessage Value="status" OnDismiss="@(() => status = null)" />
+
+    @if (showForm)
+    {
+        <GlassCard Title="New project">
+            <EditForm Model="draft" OnValidSubmit="CreateProject" novalidate>
+                <DataAnnotationsValidator />
+                <div class="form-grid">
+                    <div>
+                        <FluentTextInput @bind-Value="draft.Name" Label="Project name" Required="true" MaxLength="60" />
+                    </div>
+                    <FluentSelect TOption="string" TValue="string" Label="Owner" Items="MemberNames" @bind-Value="draft.Owner" />
+                    <div>
+                        <FluentDatePicker TValue="DateTime?" Label="Target date" @bind-Value="draft.Due" />
+                    </div>
+                    <div class="span-all">
+                        <FluentTextArea @bind-Value="draft.Summary" Label="Summary" MaxLength="160" Resize="TextAreaResize.Vertical" />
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <FluentButton Appearance="ButtonAppearance.Default" OnClick="ToggleForm" Disabled="busy">Cancel</FluentButton>
+                    <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="busy">@(busy ? "Creating…" : "Create project")</FluentButton>
+                </div>
+            </EditForm>
+        </GlassCard>
+    }
+
+    <div class="toolbar">
+        <FluentSelect TOption="string" TValue="string" Label="Status" Items="StatusFilters" @bind-Value="statusFilter" />
+    </div>
+
+    @if (Visible.Count == 0)
+    {
+        <GlassCard><p class="muted">@(State.Projects.Count == 0 ? "No projects yet. Create one to get started." : "No projects have this status.")</p></GlassCard>
+    }
+    else
+    {
+        <div class="card-grid">
+            @foreach (var project in Visible)
+            {
+                <div id="@AnchorId(project)" @key="project">
+                    <GlassCard Title="@project.Name" Class="project-card">
+                        <HeaderActions><FluentBadge Appearance="@(project.Status is ProjectStatus.AtRisk or ProjectStatus.Blocked ? BadgeAppearance.Filled : BadgeAppearance.Tint)" Color="@(project.Status is ProjectStatus.AtRisk or ProjectStatus.Blocked ? BadgeColor.Brand : BadgeColor.Informative)" Content="@StatusLabel(project.Status)" /></HeaderActions>
+                        <ChildContent>
+                            <p class="muted wrap-text">@project.Summary</p>
+                            <div class="section-heading"><span>Progress</span><span class="muted">@project.Progress%</span></div>
+                            <FluentProgressBar Value="@project.Progress" Max="100" aria-label="@($"{project.Name} progress")" />
+                            <dl class="meta-list">
+                                <dt>Owner</dt><dd>@project.Owner</dd>
+                                <dt>Target</dt><dd>@project.Due.ToString("d MMM yyyy")</dd>
+                                <dt>Open tasks</dt><dd><a href="@($"tasks?project={Uri.EscapeDataString(project.Name)}")" aria-label="@($"{State.OpenTasksFor(project)} open tasks in {project.Name}")">@State.OpenTasksFor(project)</a></dd>
+                            </dl>
+                        </ChildContent>
+                    </GlassCard>
+                </div>
+            }
+        </div>
+    }
+
+    <div class="dashboard-grid">
+        <BarChartCard Title="Open tasks by project" Description="Live from the task list" Points="OpenWork" />
+        <ProgressCard Title="Delivery progress" Items="@(State.Projects.Select(p => new ProgressItem(p.Name, p.Progress)).ToArray())" />
+    </div>
+</div>
+@code {
+    private const string All = "All";
+    private static readonly string[] StatusFilters = [All, .. Enum.GetValues<ProjectStatus>().Select(StatusText)];
+    private bool showForm, busy;
+    private ProjectDraft draft = new();
+    private string statusFilter = All;
+    private PageStatus? status;
+
+    private IEnumerable<string> MemberNames => State.Team.Select(m => m.Name);
+    private List<Project> Visible => State.Projects.Where(p => statusFilter == All || StatusText(p.Status) == statusFilter).ToList();
+    private int AverageProgress => State.Projects.Count == 0 ? 0 : (int)Math.Round(State.Projects.Average(p => p.Progress));
+    private ChartPoint[] OpenWork => State.Projects.Select(p => new ChartPoint(p.Name, State.OpenTasksFor(p))).ToArray();
+
+    private void ToggleForm()
+    {
+        showForm = !showForm;
+        if (showForm) draft = new() { Owner = State.Team.FirstOrDefault()?.Name ?? "", Due = State.Today.AddDays(30).ToDateTime(TimeOnly.MinValue), Today = State.Today };
+    }
+
+    // Duplicate names and dates are checked by the API too; the draft is kept when it rejects the project.
+    private async Task CreateProject()
+    {
+        if (busy) return;
+        var name = draft.Name.Trim();
+        if (State.Projects.Any(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            status = PageStatus.Error("Project not created", $"A project named “{name}” already exists. Choose a different name.");
+            return;
+        }
+        busy = true;
+        try
+        {
+            await State.AddProjectAsync(new NewProjectRequest { Name = name, Owner = draft.Owner, Due = DateOnly.FromDateTime(draft.Due!.Value), Summary = draft.Summary });
+            status = PageStatus.Success("Project created", $"“{name}” is on track with no tasks yet.");
+            showForm = false;
+            statusFilter = All;
+        }
+        catch (WorkspaceApiException e) { status = PageStatus.Error("Project not created", e.Summary); }
+        finally { busy = false; }
+    }
+
+    private static string AnchorId(Project project) => "project-" + string.Join('-', project.Name.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+    private static string StatusText(ProjectStatus status) => status switch
+    {
+        ProjectStatus.OnTrack => "On track",
+        ProjectStatus.AtRisk => "At risk",
+        ProjectStatus.Blocked => "Blocked",
+        _ => "Completed"
+    };
+
+    private static string StatusLabel(ProjectStatus status) => status switch
+    {
+        ProjectStatus.OnTrack => "● On track",
+        ProjectStatus.AtRisk => "▲ At risk",
+        ProjectStatus.Blocked => "■ Blocked",
+        _ => "✓ Completed"
+    };
+
+    private sealed class ProjectDraft : IValidatableObject
+    {
+        [Required(ErrorMessage = "Enter a project name."), StringLength(60)] public string Name { get; set; } = "";
+        [Required] public string Owner { get; set; } = "";
+        [Required(ErrorMessage = "Choose a target date.")] public DateTime? Due { get; set; }
+        [StringLength(160)] public string? Summary { get; set; }
+        public DateOnly Today { get; init; }
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (string.IsNullOrWhiteSpace(Name)) yield return new("Enter a project name.", [nameof(Name)]);
+            if (Due is { } due && DateOnly.FromDateTime(due) <= Today) yield return new("The target date must be in the future.", [nameof(Due)]);
+        }
+    }
+}

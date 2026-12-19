@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<IsPackable>false</IsPackable>
+		<Description>Demo-only DTOs and typed client shared by the FluentWorkspace demo Web API and its Blazor WebAssembly client.</Description>
+	</PropertyGroup>
+</Project>

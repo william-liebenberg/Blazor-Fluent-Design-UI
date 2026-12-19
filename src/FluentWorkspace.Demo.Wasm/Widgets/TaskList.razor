@@ -1,0 +1,26 @@
+@implements IDisposable
+@inject WorkspaceState State
+<ChecklistCard Title="My tasks" Items="Items" MaxItems="6" OnToggle="Toggle" OnAdd="Add" Error="@error" AddLabel="Task name" AddPlaceholder="Task name"
+               EmptyText="No tasks yet. Add one to get started." ViewAllHref="tasks" ViewAllText="View all {0} tasks" />
+@code {
+ private string? error;
+ private IReadOnlyList<ChecklistItem> Items => [.. State.Tasks.OrderBy(t => t.Done).ThenBy(t => t.Due).Select(t => new ChecklistItem(t.Id, t.Name, t.Done, State.DueLabel(t.Due)))];
+ protected override void OnInitialized() => State.Changed += OnStateChanged;
+ private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
+ public void Dispose() => State.Changed -= OnStateChanged;
+
+ private async Task Toggle(ChecklistItemToggle change)
+ {
+  if (State.Tasks.FirstOrDefault(t => t.Id == change.Item.Id) is not { } task) return;
+  error = null;
+  try { await State.SetDoneAsync(task, change.Done); }
+  catch (WorkspaceApiException e) { error = $"“{task.Name}” wasn't updated. {e.Summary}"; }
+ }
+
+ private async Task Add(ChecklistAddEventArgs e)
+ {
+  error = null;
+  try { await State.AddTaskAsync(new NewTaskRequest { Name = e.Text, Due = State.Today }); }
+  catch (WorkspaceApiException ex) { error = $"Task not added. {ex.Summary}"; e.Cancel = true; }
+ }
+}

@@ -61,7 +61,6 @@
     [Parameter] public RenderFragment? PinnedContent { get; set; }
     /// <summary>Extra top bar controls rendered before the light/dark toggle, for example a ThemePicker.</summary>
     [Parameter] public RenderFragment? TopbarContent { get; set; }
-    [CascadingParameter] private Microsoft.AspNetCore.Http.HttpContext? HttpContext { get; set; }
     private IJSObjectReference? module;
     private IJSObjectReference? controller;
     protected override void OnInitialized()
@@ -69,14 +68,15 @@
         Themes.Changed += OnThemesChanged;
         RestorePreference();
     }
-    // The mode and theme are remembered in a cookie (see workspace.js remember). Prerendering reads it from the request and hands it to the
-    // interactive render through persisted component state, so both paint the saved mode and theme instead of flashing the defaults.
+    // The mode and theme are remembered in a cookie (see workspace.js remember). Server prerendering reads it from the request through the
+    // host's IWorkspaceCookieReader and hands it to the interactive render through persisted component state; WebAssembly reads
+    // document.cookie directly. Either way the first frame paints the saved mode and theme instead of flashing the defaults.
     private void RestorePreference()
     {
         persistentState = ServiceProvider.GetService(typeof(PersistentComponentState)) as PersistentComponentState;
         string? value = null;
         if (persistentState?.TryTakeFromJson<string>(PreferenceStateKey, out var persisted) == true) value = persisted;
-        else if (HttpContext?.Request.Cookies.TryGetValue(StorageKey, out var cookie) == true)
+        else if ((ServiceProvider.GetService(typeof(IWorkspaceCookieReader)) as IWorkspaceCookieReader)?.Read(StorageKey) is { } cookie)
         {
             value = cookie;
             if (persistentState is { } state && WorkspaceDisplayPreference.Parse(value) is not null)

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+	<PropertyGroup>
+		<RootNamespace>FluentWorkspace.Demo.Wasm</RootNamespace>
+		<IsPackable>false</IsPackable>
+		<OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+		<StaticWebAssetSpaFallbackEnabled>true</StaticWebAssetSpaFallbackEnabled>
+	</PropertyGroup>
+	<ItemGroup>
+		<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly"/>
+		<PackageReference Include="Microsoft.AspNetCore.Components.Gateway" PrivateAssets="all"/>
+	</ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="../FluentWorkspace.UI/FluentWorkspace.UI.csproj"/>
+		<ProjectReference Include="../FluentWorkspace.Demo.Contracts/FluentWorkspace.Demo.Contracts.csproj"/>
+	</ItemGroup>
+</Project>

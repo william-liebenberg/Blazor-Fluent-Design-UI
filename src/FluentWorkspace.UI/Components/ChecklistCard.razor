@@ -1,0 +1,144 @@
+<GlassCard Title="@Title" Class="@($"fw-checklist {Class}".TrimEnd())">
+    <HeaderActions>
+        @if (OnAdd.HasDelegate)
+        {
+            <FluentButton @ref="toggle" Id="@toggleId" Appearance="ButtonAppearance.Subtle" OnClick="ToggleAdding" aria-expanded="@(adding ? "true" : "false")">@AddButtonText</FluentButton>
+        }
+    </HeaderActions>
+    <ChildContent>
+        @if (adding)
+        {
+            <div class="add-row fw-checklist-add" role="group" aria-label="@AddLabel" @onkeydown="OnAddKeyDown">
+                @* Read-only rather than disabled while saving, so the input keeps focus and the typed text stays available if the add is cancelled. *@
+                <FluentTextInput @ref="input" @bind-Value="text" Immediate="true" Placeholder="@AddPlaceholder" AriaLabel="@AddLabel" ReadOnly="busy" aria-busy="@(busy ? "true" : null)" />
+                <FluentButton Appearance="ButtonAppearance.Primary" OnClick="AddAsync" Disabled="@(busy || string.IsNullOrWhiteSpace(text))">@(busy ? AddingText : AddText)</FluentButton>
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(Error))
+        {
+            <p class="fw-checklist-error" role="alert">@Error</p>
+        }
+        @if (Loading && Items.Count == 0)
+        {
+            <p class="muted" role="status">@LoadingText</p>
+        }
+        else if (Items.Count == 0)
+        {
+            <p class="muted fw-checklist-empty">@EmptyText</p>
+        }
+        else
+        {
+            <ul class="fw-checklist-items" aria-busy="@(Loading ? "true" : null)">
+                @foreach (var item in Visible)
+                {
+                    <li class="task-row" @key="item.Id">
+                        <FluentCheckbox Value="item.Done" ValueChanged="@((bool done) => OnToggle.InvokeAsync(new ChecklistItemToggle(item, done)))" Disabled="@(!OnToggle.HasDelegate)" AriaLabel="@item.Text" />
+                        <span class="fw-checklist-text @(item.Done ? "done" : null)">@item.Text</span>
+                        @if (!string.IsNullOrWhiteSpace(item.Meta))
+                        {
+                            <span class="due">@item.Meta</span>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+        @if (HasMore && !string.IsNullOrWhiteSpace(ViewAllHref))
+        {
+            <p class="muted fw-checklist-more"><a href="@ViewAllHref">@string.Format(System.Globalization.CultureInfo.CurrentCulture, ViewAllText, Items.Count)</a></p>
+        }
+    </ChildContent>
+</GlassCard>
+@code {
+    private readonly string toggleId = $"fw-checklist-add-{Guid.NewGuid():N}";
+    private FluentTextInput? input;
+    private FluentButton? toggle;
+    private string? text;
+    private bool adding, busy, focusInput, focusToggle;
+
+    [Parameter] public string Title { get; set; } = "Checklist";
+
+    /// <summary>Items in display order; the consumer sorts them.</summary>
+    [Parameter] public IReadOnlyList<ChecklistItem> Items { get; set; } = [];
+
+    /// <summary>Shows at most this many items; null or less than 1 shows all.</summary>
+    [Parameter] public int? MaxItems { get; set; }
+
+    /// <summary>Raised when an item is ticked or cleared. Without a delegate the checkboxes are read-only.</summary>
+    [Parameter] public EventCallback<ChecklistItemToggle> OnToggle { get; set; }
+
+    /// <summary>Raised when the user adds an item. Without a delegate the add button is hidden. Set <see cref="ChecklistAddEventArgs.Cancel"/> to keep the typed text.</summary>
+    [Parameter] public EventCallback<ChecklistAddEventArgs> OnAdd { get; set; }
+
+    /// <summary>Error text from the consumer, announced as an alert.</summary>
+    [Parameter] public string? Error { get; set; }
+
+    /// <summary>True while the consumer is loading items; shows <see cref="LoadingText"/> instead of <see cref="EmptyText"/>.</summary>
+    [Parameter] public bool Loading { get; set; }
+
+    /// <summary>Link shown when items are hidden by <see cref="MaxItems"/>.</summary>
+    [Parameter] public string? ViewAllHref { get; set; }
+
+    /// <summary>Link text; <c>{0}</c> is replaced with the total number of items.</summary>
+    [Parameter] public string ViewAllText { get; set; } = "View all {0} items";
+
+    [Parameter] public string EmptyText { get; set; } = "Nothing here yet.";
+    [Parameter] public string LoadingText { get; set; } = "Loading…";
+    [Parameter] public string AddButtonText { get; set; } = "＋ Add";
+    [Parameter] public string AddLabel { get; set; } = "New item";
+    [Parameter] public string? AddPlaceholder { get; set; } = "Item name";
+    [Parameter] public string AddText { get; set; } = "Add";
+    [Parameter] public string AddingText { get; set; } = "Adding…";
+    [Parameter] public string? Class { get; set; }
+
+    private bool HasMore => MaxItems is > 0 && Items.Count > MaxItems;
+
+    private IEnumerable<ChecklistItem> Visible => MaxItems is > 0 and var max ? Items.Take(max) : Items;
+
+    protected override void OnParametersSet() => Items ??= [];
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (focusInput && input is not null)
+            {
+                focusInput = false;
+                await input.FocusAsync();
+            }
+            else if (focusToggle && toggle is not null)
+            {
+                focusToggle = false;
+                await toggle.FocusAsync();
+            }
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException)
+        {
+            // Focus is a convenience; a disconnected circuit or removed element must not break the card.
+        }
+    }
+
+    private void ToggleAdding()
+    {
+        adding = !adding;
+        focusInput = adding;
+    }
+
+    private async Task OnAddKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await AddAsync();
+        else if (e.Key == "Escape" && !busy) { adding = false; focusToggle = true; }
+    }
+
+    private async Task AddAsync()
+    {
+        if (busy || string.IsNullOrWhiteSpace(text)) return;
+        var args = new ChecklistAddEventArgs(text.Trim());
+        busy = true;
+        try { await OnAdd.InvokeAsync(args); }
+        finally { busy = false; }
+        if (args.Cancel) { focusInput = true; return; }
+        text = null;
+        adding = false;
+        focusToggle = true;
+    }
+}

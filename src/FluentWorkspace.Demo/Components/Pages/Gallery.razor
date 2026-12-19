@@ -3,6 +3,21 @@
 <PageHeader Title="Component gallery" Eyebrow="DESIGN SYSTEM" Description="Reusable building blocks with sample data." />
 <div class="metrics"><MetricCard Title="Revenue" Value="$42k" Description="Sample metric"/><MetricCard Title="Availability" Value="99.9%"/><MetricCard Title="Tasks" Value="12"><FluentBadge Appearance="BadgeAppearance.Filled" Color="BadgeColor.Brand" Content="Active" /></MetricCard></div>
 <div class="dashboard-grid"><GlassCard Title="Surface"><HeaderActions><FluentButton Appearance="ButtonAppearance.Primary" OnClick="@(() => count++)">Click</FluentButton></HeaderActions><ChildContent><p>Button clicked @count times.</p><FluentTextInput Placeholder="Example input" AriaLabel="Example input" /></ChildContent></GlassCard><ProgressCard Items="Progress"/><div class="wide"><BarChartCard Points="Points" /></div><GlassCard Title="Theme picker"><p class="muted">Switches the workspace theme. Manage themes on the <a href="themes">Themes page</a>.</p><ThemePicker Label="Workspace theme" /></GlassCard></div>
+<section class="gallery-section" aria-labelledby="gallery-feedback">
+<div class="section-heading"><h2 id="gallery-feedback">Status and checklists</h2><span class="muted">StatusMessage announces outcomes in a polite live region; ChecklistCard raises toggle and add events and leaves the data to you.</span></div>
+<div class="gallery-row">
+    <FluentButton OnClick="@(() => galleryStatus = PageStatus.Success("Changes saved", "Your settings were updated."))">Show success</FluentButton>
+    <FluentButton OnClick="@(() => galleryStatus = PageStatus.Error("Task not saved", "The server is unavailable. Try again."))">Show error</FluentButton>
+    <FluentButton OnClick="@(() => galleryStatus = PageStatus.Warning("Sync is slow", "Some changes may take a minute to appear."))">Show warning</FluentButton>
+</div>
+<StatusMessage Value="galleryStatus" OnDismiss="@(() => galleryStatus = null)">
+    <Actions>@if (galleryStatus?.Intent == MessageBarIntent.Error) { <FluentButton Appearance="ButtonAppearance.Primary" OnClick="@(() => galleryStatus = PageStatus.Success("Saved on retry"))">Retry</FluentButton> }</Actions>
+</StatusMessage>
+<div class="dashboard-grid">
+    <ChecklistCard Title="Checklist" Items="Checklist" MaxItems="4" ViewAllHref="components" ViewAllText="View all {0} items" OnToggle="ToggleChecklist" OnAdd="AddChecklist" Error="@checklistError" AddLabel="New checklist item" AddPlaceholder="Try “fail” to see an error" />
+    <ChecklistCard Title="Read-only and empty" Items="[]" EmptyText="Nothing to do. Read-only lists hide the add button and disable checkboxes." />
+</div>
+</section>
 <section class="gallery-section" aria-labelledby="gallery-charts">
 <div class="section-heading"><h2 id="gallery-charts">Charts</h2><span class="muted">SVG and CSS charts that follow the active theme. Hover segments, series and cells for detail; every chart has a text equivalent.</span></div>
 <div class="metrics">
@@ -34,6 +49,27 @@
 </section>
 @code {
     private int count;
+    private PageStatus? galleryStatus;
+    private string? checklistError;
+    private IReadOnlyList<ChecklistItem> Checklist =
+    [
+        new("c-1", "Confirm launch date", Meta: "Today"),
+        new("c-2", "Review accessibility notes", Meta: "Tomorrow"),
+        new("c-3", "A very long item that wraps across lines to show how the checklist handles long labels without clipping", Meta: "Fri"),
+        new("c-4", "Draft release notes", Done: true, Meta: "Done"),
+        new("c-5", "Archive old drafts", Done: true)
+    ];
+
+    private void ToggleChecklist(ChecklistItemToggle change) =>
+        Checklist = [.. Checklist.Select(i => i.Id == change.Item.Id ? i with { Done = change.Done } : i).OrderBy(i => i.Done)];
+
+    private async Task AddChecklist(ChecklistAddEventArgs e)
+    {
+        await Task.Delay(400);
+        if (e.Text.Contains("fail", StringComparison.OrdinalIgnoreCase)) { checklistError = "Sample failure: the item was not added and your text is kept."; e.Cancel = true; return; }
+        checklistError = null;
+        Checklist = [new($"c-{Guid.NewGuid():N}", e.Text, Meta: "New"), .. Checklist];
+    }
     private static readonly DateTime June = new(2026, 6, 15);
     private CalendarView calendarView = CalendarView.Month;
     private DateOnly? calendarDate = DateOnly.FromDateTime(June);

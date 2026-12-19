@@ -115,6 +115,7 @@ public enum Availability { Available, Busy, Away, Offline }
 
 public sealed class WorkItem(string name, DateOnly due, string project = "General", TaskPriority priority = TaskPriority.Medium, string assignee = "Jamie Doe")
 {
+    public string Id { get; } = Guid.NewGuid().ToString("N");
     public string Name { get; set; } = name;
     public DateOnly Due { get; set; } = due;
     public string Project { get; set; } = project;

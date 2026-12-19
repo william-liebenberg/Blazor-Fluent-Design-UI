@@ -55,6 +55,38 @@ public class ServiceCollectionExtensionsTests
         Assert.Same(store, scope.ServiceProvider.GetRequiredService<IWorkspaceThemeStore>());
     }
 
+    [Fact]
+    public void AddFluentWorkspace_registers_the_browser_cookie_reader()
+    {
+        using var provider = new ServiceCollection().AddSingleton<IJSRuntime, NullJSRuntime>().AddFluentWorkspace().BuildServiceProvider(validateScopes: true);
+        using var scope = provider.CreateScope();
+
+        var reader = Assert.IsType<BrowserWorkspaceCookieReader>(scope.ServiceProvider.GetRequiredService<IWorkspaceCookieReader>());
+        Assert.Null(reader.Read("fluent-workspace-theme")); // Not an in-process (WebAssembly) runtime.
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Host_cookie_reader_wins_whether_registered_before_or_after(bool before)
+    {
+        var host = new FixedCookieReader();
+        var services = new ServiceCollection().AddSingleton<IJSRuntime, NullJSRuntime>();
+        if (before) services.AddSingleton<IWorkspaceCookieReader>(host);
+
+        services.AddFluentWorkspace();
+        if (!before) services.AddSingleton<IWorkspaceCookieReader>(host);
+
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        Assert.Same(host, scope.ServiceProvider.GetRequiredService<IWorkspaceCookieReader>());
+    }
+
+    private sealed class FixedCookieReader : IWorkspaceCookieReader
+    {
+        public string? Read(string name) => "1.1.aurora";
+    }
+
     private sealed class NullJSRuntime : IJSRuntime
     {
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => throw new NotSupportedException();

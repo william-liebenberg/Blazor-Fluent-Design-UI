@@ -1,19 +1,19 @@
 @implements IDisposable
 @inject WorkspaceState State
-<FluentCard Class="glass widget">
-<div class="section-heading"><h2>My tasks</h2><FluentButton Appearance="ButtonAppearance.Subtle" OnClick="@(() => adding = !adding)">＋ Add</FluentButton></div>
-@if(adding){<div class="add-row"><FluentTextInput @bind-Value="name" Immediate="true" Placeholder="Task name" AriaLabel="Task name" /><FluentButton Appearance="ButtonAppearance.Primary" OnClick="Add" Disabled="@string.IsNullOrWhiteSpace(name)">Add</FluentButton></div>}
-@if (State.Tasks.Count == 0) { <p class="muted">No tasks yet. Add one to get started.</p> }
-@foreach(var task in Visible){<div class="task-row" @key="task"><FluentCheckbox Value="task.Done" ValueChanged="@(async (bool value) => { task.Done = value; State.NotifyChanged(); await Changed.InvokeAsync(); })" AriaLabel="@task.Name" /><span class="@(task.Done ? "done" : "")">@task.Name</span><span class="due">@State.DueLabel(task.Due)</span></div>}
-@if (State.Tasks.Count > MaxItems) { <p class="muted"><a href="tasks">View all @State.Tasks.Count tasks</a></p> }
-</FluentCard>
+<ChecklistCard Title="My tasks" Items="Items" MaxItems="6" OnToggle="Toggle" OnAdd="Add" AddLabel="Task name" AddPlaceholder="Task name"
+               EmptyText="No tasks yet. Add one to get started." ViewAllHref="tasks" ViewAllText="View all {0} tasks" />
 @code {
- private const int MaxItems = 6;
  [Parameter] public EventCallback Changed {get;set;}
- private bool adding; private string name = "";
- private IEnumerable<WorkItem> Visible => State.Tasks.OrderBy(t => t.Done).ThenBy(t => t.Due).Take(MaxItems);
+ private IReadOnlyList<ChecklistItem> Items => [.. State.Tasks.OrderBy(t => t.Done).ThenBy(t => t.Due).Select(t => new ChecklistItem(t.Id, t.Name, t.Done, State.DueLabel(t.Due)))];
  protected override void OnInitialized() => State.Changed += OnStateChanged;
  private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
  public void Dispose() => State.Changed -= OnStateChanged;
- private async Task Add(){if(string.IsNullOrWhiteSpace(name)) return; State.Tasks.Add(new(name.Trim(),State.Today)); name=""; adding=false; State.NotifyChanged(); await Changed.InvokeAsync();}
+
+ private async Task Toggle(ChecklistItemToggle change)
+ {
+  if (State.Tasks.FirstOrDefault(t => t.Id == change.Item.Id) is not { } task) return;
+  task.Done = change.Done; State.NotifyChanged(); await Changed.InvokeAsync();
+ }
+
+ private async Task Add(ChecklistAddEventArgs e) { State.Tasks.Add(new(e.Text, State.Today)); State.NotifyChanged(); await Changed.InvokeAsync(); }
 }

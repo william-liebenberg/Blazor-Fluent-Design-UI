@@ -1,0 +1,55 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject WorkspaceState State
+<WorkspaceShell Brand="@State.Settings.WorkspaceName" UserName="@State.Settings.DisplayName" Links="Links" StorageKey="fluent-workspace-wasm">
+    <PinnedContent><small>PINNED</small><NavLink href="projects#project-platform-v2">◉ Platform v2</NavLink><NavLink href="projects#project-design-system">◉ Design system</NavLink></PinnedContent>
+    <TopbarContent><ThemePicker Width="170px" /></TopbarContent>
+    <ChildContent>
+        @switch (State.Status)
+        {
+            case LoadStatus.Ready:
+                @Body
+                break;
+            case LoadStatus.Failed:
+                <PageHeader Eyebrow="WORKSPACE" Title="Couldn't load the workspace" Description="This WebAssembly demo reads its sample data from FluentWorkspace.Demo.Api." />
+                <GlassCard Title="The demo API didn't respond">
+                    <p role="alert">@State.LoadError</p>
+                    <p class="muted">Start it with <code>dotnet run --project src/FluentWorkspace.Demo.Api</code>, then try again. Changes from an expired session are not kept.</p>
+                    <div class="form-actions">
+                        <FluentButton Appearance="ButtonAppearance.Primary" OnClick="Retry" Disabled="retrying">@(retrying ? "Connecting…" : "Try again")</FluentButton>
+                    </div>
+                </GlassCard>
+                break;
+            default:
+                <GlassCard>
+                    <div class="load-state" role="status">
+                        <FluentSpinner Size="SpinnerSize.Small" aria-hidden="true" />
+                        <p>Loading your workspace from the demo API…</p>
+                    </div>
+                </GlassCard>
+                break;
+        }
+    </ChildContent>
+</WorkspaceShell>
+<FluentProviders />
+@code {
+    // An empty path is the app's base address, so the links also work when the app is hosted under a sub-path.
+    private static readonly WorkspaceLink[] Links = [new("Overview", "", "⌂"), new("Tasks", "tasks", "☑"), new("Projects", "projects", "▱"), new("Calendar", "calendar", "▦"), new("Insights", "insights", "▥"), new("Team", "team", "♙"), new("Settings", "settings", "⚙"), new("Themes", "themes", "◐"), new("Components", "components", "◇")];
+    private bool retrying;
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.Changed += OnStateChanged;
+        await State.EnsureLoadedAsync();
+    }
+
+    private async Task Retry()
+    {
+        retrying = true;
+        try { await State.RetryAsync(); }
+        finally { retrying = false; }
+    }
+
+    private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => State.Changed -= OnStateChanged;
+}

@@ -413,3 +413,10 @@ body:has(.workspace){height:auto;overflow:visible}
 .workspace .fw-cal-chip.is-timed::before{forced-color-adjust:none;background:CanvasText}
 .workspace :is(.fw-cal-date.today,.fw-cal-colhead.today strong,.fw-cal-today-tag,.fw-cal-now,.fw-cal-now::before){forced-color-adjust:none;background:Highlight;color:HighlightText}
 }
+/* StatusMessage and ChecklistCard */
+.workspace .fw-status-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.workspace .fw-status-row>:first-child{flex:1 1 260px;min-width:0}
+.workspace .fw-checklist-items{list-style:none;margin:0;padding:0}
+.workspace .fw-checklist-text{min-width:0;overflow-wrap:anywhere}
+.workspace .fw-checklist-error{margin:8px 0;padding:8px 12px;border-radius:10px;border-left:3px solid var(--colorStatusDangerBorderActive,#c50f1f);background:color-mix(in srgb,var(--colorStatusDangerBorderActive,#c50f1f) 10%,transparent);color:var(--ink);font-size:13px}
+.workspace .fw-checklist-more{margin:12px 0 0}

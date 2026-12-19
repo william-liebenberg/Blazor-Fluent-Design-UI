@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+	<PropertyGroup>
+		<RootNamespace>FluentWorkspace.Demo.Api</RootNamespace>
+		<IsPackable>false</IsPackable>
+	</PropertyGroup>
+	<ItemGroup>
+		<ProjectReference Include="../FluentWorkspace.Demo.Contracts/FluentWorkspace.Demo.Contracts.csproj"/>
+	</ItemGroup>
+	<ItemGroup>
+		<InternalsVisibleTo Include="FluentWorkspace.Demo.Api.Tests"/>
+	</ItemGroup>
+</Project>

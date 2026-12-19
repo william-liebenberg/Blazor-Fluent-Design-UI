@@ -3,6 +3,8 @@ using FluentWorkspace.UI;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddFluentWorkspace();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IWorkspaceCookieReader, FluentWorkspace.RequestCookieReader>();
 builder.Services.AddScoped<FluentWorkspace.WorkspaceState>();
 var app = builder.Build();
 app.UseStaticFiles();

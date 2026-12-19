@@ -1,0 +1,27 @@
+@page "/"
+@implements IDisposable
+@inject WorkspaceState State
+<PageTitle>Overview · @State.Settings.WorkspaceName</PageTitle>
+<PageHeader Eyebrow="YOUR WORKSPACE" Title="@($"{Greeting}, {State.FirstName}.")" Description="Here's what's happening with your team. All figures are sample data served by the demo API.">
+    <Actions><FluentButton Appearance="ButtonAppearance.Primary" OnClick="@(() => showNew = !showNew)">＋ New task</FluentButton></Actions>
+</PageHeader>
+@if(showNew){<FluentCard Class="glass add-row"><FluentTextInput @bind-Value="name" Immediate="true" Placeholder="What needs doing?" AriaLabel="Task name" /><FluentButton OnClick="Add" Appearance="ButtonAppearance.Primary" Disabled="@(busy || string.IsNullOrWhiteSpace(name))">@(busy ? "Creating…" : "Create task")</FluentButton></FluentCard>}
+<StatusMessage Value="status" OnDismiss="@(() => status = null)" />
+<div class="metrics"><MetricCard Title="Active projects" Value="@State.Projects.Count(p => p.Status != ProjectStatus.Completed).ToString()" Description="Across your workspace" /><MetricCard Title="Open tasks" Value="@State.Open.ToString()" Description="@(State.Overdue > 0 ? $"{State.Overdue} overdue" : "Nothing overdue")" /><MetricCard Title="Completed" Value="@($"{State.Completion}%")" Description="Of all workspace tasks" /></div>
+<div class="dashboard-grid"><TaskList /><ProjectProgress /><div class="wide"><ActivityChart /></div></div>
+@code {
+    private bool showNew, busy; private string name = ""; private PageStatus? status;
+    private static string Greeting => DateTime.Now.Hour switch { < 12 => "Good morning", < 18 => "Good afternoon", _ => "Good evening" };
+    protected override void OnInitialized() => State.Changed += OnStateChanged;
+    private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => State.Changed -= OnStateChanged;
+
+    private async Task Add()
+    {
+        if (busy || string.IsNullOrWhiteSpace(name)) return;
+        busy = true; status = null;
+        try { await State.AddTaskAsync(new NewTaskRequest { Name = name.Trim(), Due = State.Today }); name = ""; showNew = false; }
+        catch (WorkspaceApiException e) { status = PageStatus.Error("Task not created", e.Summary); }
+        finally { busy = false; }
+    }
+}

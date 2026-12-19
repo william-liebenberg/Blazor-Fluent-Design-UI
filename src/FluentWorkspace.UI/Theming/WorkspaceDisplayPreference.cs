@@ -1,8 +1,8 @@
 namespace FluentWorkspace.UI;
 
 /// <summary>
-/// The shell's display state, mirrored into a cookie as "preferDark.dark.themeId" (for example "1.1.aurora") so the server can
-/// prerender the saved mode and theme instead of flashing the defaults. The value is user-controlled: parse strictly.
+/// The shell's display state, mirrored into a cookie as "preferDark.dark.themeId" (for example "1.1.aurora") so the first render (server
+/// prerendering or WebAssembly) paints the saved mode and theme instead of flashing the defaults. The value is user-controlled: parse strictly.
 /// </summary>
 internal readonly record struct WorkspaceDisplayPreference(bool PrefersDark, bool Dark, string ThemeId)
 {

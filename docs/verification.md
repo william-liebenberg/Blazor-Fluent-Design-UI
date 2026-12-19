@@ -10,6 +10,7 @@
 - Open command palette with Ctrl/Cmd+K, search, navigate and close with Escape.
 - Test keyboard navigation and contrast; improve dialog focus management before production.
 - Install packed library into a clean interactive Blazor host; verify CSS and JS static assets.
+- WebAssembly demo: start `src/FluentWorkspace.Demo.Api` (http://localhost:5294) and `src/FluentWorkspace.Demo.Wasm` (http://localhost:5296). Open each route directly by URL (deep links), repeat the task, calendar, settings and theme checks above, and check the browser console is clean. Reload with dark mode saved and verify the loading screen and first frame are dark. Stop the API (or block it in dev tools), reload and verify the error state, then restart it and use **Try again**. Run `dotnet test --project tests/FluentWorkspace.Demo.Api.Tests` after API changes.
 - After visual changes, run the demo and regenerate the README screenshots with `node scripts/capture-screenshots.mjs http://localhost:56292/` (writes `docs/images/components-*.webp`); review them before committing.
 
 - Run `pwsh -NoProfile -File scripts/sync-agent-skills.ps1 -Check` after agent skill changes (PowerShell 7 required).
