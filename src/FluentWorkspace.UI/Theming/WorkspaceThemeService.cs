@@ -78,8 +78,19 @@ public sealed class WorkspaceThemeService
             if (Find(data.ActiveThemeId) is not null) activeId = data.ActiveThemeId!;
         }
 
+        // A remembered id (see UseInitialTheme) may name a custom theme that no longer exists.
+        if (Find(activeId) is null) activeId = defaultTheme.Id;
         IsLoaded = true;
         NotifyChanged();
+    }
+
+    /// <summary>
+    /// Before loading, selects a remembered theme so the first render matches the user's last choice. Custom ids render the default
+    /// theme until <see cref="LoadAsync"/> resolves them; saved state wins once loaded. Does not raise <see cref="Changed"/>.
+    /// </summary>
+    internal void UseInitialTheme(string id)
+    {
+        if (loading is null && WorkspaceThemeValidator.IsValidId(id)) activeId = id;
     }
 
     /// <summary>Applies a theme and saves the choice. The theme stays applied if saving fails; the exception is rethrown.</summary>

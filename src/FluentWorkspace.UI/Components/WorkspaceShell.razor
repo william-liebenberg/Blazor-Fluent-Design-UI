@@ -3,6 +3,7 @@
 @inject NavigationManager Navigation
 @inject IThemeService ThemeService
 @inject WorkspaceThemeService Themes
+@inject IServiceProvider ServiceProvider
 @* Zero-specificity theme tokens: host CSS overrides on .workspace still win. Values are validated hex colours and integers only. *@
 <style>@ThemeCss</style>
 <div class="workspace @scope @(dark ? "dark" : "light") @(collapsed ? "collapsed" : "") @(MotionEnabled ? "fw-motion" : "")" data-fw-theme="@Themes.EffectiveTheme.Id">
@@ -33,11 +34,19 @@
     }
 </div>
 @code {
+    private enum ThemeChange { None, Pending, Ready }
     private bool prefersDark, collapsed, searchOpen, interactiveReady;
     private bool? fluentDark;
+    private ThemeChange themeChange;
+    private (bool Dark, string ThemeId)? painted;
+    private string? remembered;
+    private PersistentComponentState? persistentState;
+    private PersistingComponentStateSubscription? persisting;
     private readonly string scope = "fw-ts-" + Guid.NewGuid().ToString("N")[..8];
     // Single-mode themes force their mode; otherwise the user's light/dark preference applies.
     private bool dark => Themes.EffectiveTheme.ResolveDark(prefersDark);
+    private (bool Dark, string ThemeId) Shown => (dark, Themes.EffectiveTheme.Id);
+    private string PreferenceStateKey => "fw-shell:" + StorageKey;
     // The second rule themes the page (viewport) scrollbar, which belongs to the root element rather than the workspace.
     private string ThemeCss => $":where(.workspace.{scope}){{{WorkspaceThemeCss.Declarations(Themes.EffectiveTheme, dark)}}}:where(html:has(.workspace.{scope})){{{WorkspaceThemeCss.RootDeclarations(Themes.EffectiveTheme, dark)}}}";
     // Entrance motion is enabled for static SSR, or once interactive rendering has replaced the prerendered DOM.
@@ -52,33 +61,110 @@
     [Parameter] public RenderFragment? PinnedContent { get; set; }
     /// <summary>Extra top bar controls rendered before the light/dark toggle, for example a ThemePicker.</summary>
     [Parameter] public RenderFragment? TopbarContent { get; set; }
+    [CascadingParameter] private Microsoft.AspNetCore.Http.HttpContext? HttpContext { get; set; }
     private IJSObjectReference? module;
     private IJSObjectReference? controller;
-    protected override void OnInitialized() => Themes.Changed += OnThemesChanged;
+    protected override void OnInitialized()
+    {
+        Themes.Changed += OnThemesChanged;
+        RestorePreference();
+    }
+    // The mode and theme are remembered in a cookie (see workspace.js remember). Prerendering reads it from the request and hands it to the
+    // interactive render through persisted component state, so both paint the saved mode and theme instead of flashing the defaults.
+    private void RestorePreference()
+    {
+        persistentState = ServiceProvider.GetService(typeof(PersistentComponentState)) as PersistentComponentState;
+        string? value = null;
+        if (persistentState?.TryTakeFromJson<string>(PreferenceStateKey, out var persisted) == true) value = persisted;
+        else if (HttpContext?.Request.Cookies.TryGetValue(StorageKey, out var cookie) == true)
+        {
+            value = cookie;
+            if (persistentState is { } state && WorkspaceDisplayPreference.Parse(value) is not null)
+            {
+                persisting = state.RegisterOnPersisting(() =>
+                {
+                    try { state.PersistAsJson(PreferenceStateKey, value); }
+                    catch (ArgumentException) { } // Another shell with the same StorageKey already persisted it.
+                    return Task.CompletedTask;
+                });
+            }
+        }
+        if (WorkspaceDisplayPreference.Parse(value) is not { } preference) return;
+        Themes.UseInitialTheme(preference.ThemeId);
+        // A custom theme only resolves after loading, so render the default theme in the remembered effective mode meanwhile.
+        prefersDark = Themes.Find(preference.ThemeId) is null ? preference.Dark : preference.PrefersDark;
+    }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
-        interactiveReady = true;
+        if (firstRender)
+        {
+            painted = Shown;
+            interactiveReady = true;
+            try
+            {
+                module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/FluentWorkspace.UI/workspace.js");
+                reference = DotNetObjectReference.Create(this);
+                controller = await module.InvokeAsync<IJSObjectReference>("attach", reference, StorageKey);
+                prefersDark = await controller.InvokeAsync<bool?>("getDark") ?? prefersDark;
+                await Themes.LoadAsync();
+            }
+            catch (JSDisconnectedException) { return; }
+            await SyncThemeAsync();
+            return;
+        }
+        painted = Shown;
         try
         {
-            module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/FluentWorkspace.UI/workspace.js");
-            reference = DotNetObjectReference.Create(this);
-            controller = await module.InvokeAsync<IJSObjectReference>("attach", reference, StorageKey);
-            prefersDark = await controller.InvokeAsync<bool>("getDark");
-            await Themes.LoadAsync();
+            if (themeChange == ThemeChange.Ready && controller is not null)
+            {
+                themeChange = ThemeChange.None;
+                await controller.InvokeVoidAsync("endThemeChange");
+            }
+            await RememberAsync();
         }
-        catch (JSDisconnectedException) { return; }
-        await ApplyFluentThemeAsync();
-        StateHasChanged();
+        catch (JSDisconnectedException) { }
     }
     private async Task ToggleTheme()
     {
-        prefersDark = !dark;
-        await ApplyFluentThemeAsync();
+        var preferDark = !dark;
+        // Capture the current frame before changing state: the event handler renders as soon as this method first awaits.
+        await BeginThemeChangeAsync(force: true);
+        prefersDark = preferDark;
+        await RenderThemeAsync();
         try { if (controller is not null) await controller.InvokeVoidAsync("setDark", prefersDark); }
         catch (JSDisconnectedException) { }
     }
-    private void OnThemesChanged() => _ = InvokeAsync(async () => { await ApplyFluentThemeAsync(); StateHasChanged(); });
+    private void OnThemesChanged() => _ = InvokeAsync(SyncThemeAsync);
+    private async Task SyncThemeAsync()
+    {
+        if (themeChange == ThemeChange.Pending) return; // The pending change renders the latest state once its frame is captured.
+        await BeginThemeChangeAsync(force: false);
+        await RenderThemeAsync();
+    }
+    // Switching mode or theme cross-fades from the captured frame in one compositor animation; edits within a theme apply instantly.
+    private async Task BeginThemeChangeAsync(bool force)
+    {
+        if (themeChange != ThemeChange.None || controller is null || (!force && painted == Shown)) return;
+        themeChange = ThemeChange.Pending;
+        try { await controller.InvokeVoidAsync("beginThemeChange"); themeChange = ThemeChange.Ready; }
+        catch (JSDisconnectedException) { themeChange = ThemeChange.None; }
+        catch (JSException) { themeChange = ThemeChange.Ready; }
+    }
+    private async Task RenderThemeAsync()
+    {
+        var fluent = ApplyFluentThemeAsync();
+        StateHasChanged();
+        await fluent;
+    }
+    private async Task RememberAsync()
+    {
+        if (!Themes.IsLoaded || controller is null) return;
+        var value = new WorkspaceDisplayPreference(prefersDark, dark, Themes.ActiveTheme.Id).ToString();
+        if (value == remembered) return;
+        remembered = value;
+        try { await controller.InvokeVoidAsync("remember", value); }
+        catch (JSDisconnectedException) { }
+    }
     // Native Fluent controls are themed separately from the workspace tokens in v5.
     private async Task ApplyFluentThemeAsync()
     {
@@ -92,6 +178,7 @@
     public async ValueTask DisposeAsync()
     {
         Themes.Changed -= OnThemesChanged;
+        persisting?.Dispose();
         try { if (controller is not null) { await controller.InvokeVoidAsync("dispose"); await controller.DisposeAsync(); } if (module is not null) await module.DisposeAsync(); }
         catch (JSDisconnectedException) { }
         finally { reference?.Dispose(); }

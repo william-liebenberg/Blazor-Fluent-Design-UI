@@ -139,8 +139,8 @@ public enum EventCategory { Meeting = 1, Review = 2, Operations = 3, Deadline = 
 
 public sealed record WorkspaceSettings
 {
-    [Required, StringLength(60)] public string DisplayName { get; set; } = "Jamie Doe";
-    [Required, EmailAddress] public string Email { get; set; } = "jamie.doe@example.com";
+    [Required, StringLength(60)] public string DisplayName { get; set; } = "William Liebenberg";
+    [Required, EmailAddress] public string Email { get; set; } = "awliebenberg@outlook.com";
     [Required, StringLength(30)] public string WorkspaceName { get; set; } = "Workspace";
     [Required] public string WeekStartsOn { get; set; } = nameof(DayOfWeek.Monday);
     public bool EmailDigest { get; set; } = true;

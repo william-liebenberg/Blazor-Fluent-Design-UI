@@ -5,13 +5,12 @@
 /* Fluent UI Blazor v5 injects body{height:100dvh;overflow:hidden} for FluentLayout; the shell relies on document scrolling. Fluent's body:has(.prevent-scroll) dialog lock still wins (same specificity, later cascade). */
 body:has(.workspace){height:auto;overflow:visible}
 
-/* Visual layer: ambient light, glass depth, pointer reveal, data visuals and motion. */
-@property --fw-g1{syntax:'<color>';inherits:true;initial-value:transparent}
-@property --fw-g2{syntax:'<color>';inherits:true;initial-value:transparent}
-@property --fw-g3{syntax:'<color>';inherits:true;initial-value:transparent}
-@property --fw-g4{syntax:'<color>';inherits:true;initial-value:transparent}
+/* Visual layer: ambient light, glass depth, pointer reveal, data visuals and motion.
+   Theme and mode changes do not transition colours per element (that repaints every blurred surface each frame); the shell
+   cross-fades the whole page once with a view transition instead. */
+:root.fw-theme-change::view-transition-old(root),:root.fw-theme-change::view-transition-new(root){animation-duration:.4s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
 
-.workspace{position:relative;isolation:isolate;--accent-2:#1e88e5;--sheen:#ffffffb3;--edge-hi:#ffffffe6;--edge-lo:#ffffff4d;--highlight:#ffffffcc;--shadow:0 1px 2px #1b1f4a0d,0 14px 36px -14px #2f2a8a40;--reveal:color-mix(in srgb,var(--fw-accent,var(--accent)) 14%,transparent);--fw-g1:var(--fw-glow-1,#c2cfff);--fw-g2:var(--fw-glow-2,#dcc6ff);--fw-g3:var(--fw-glow-3,#ffcfe8);--fw-g4:var(--fw-glow-4,#b5f0f3);--fw-ease:cubic-bezier(.2,.8,.2,1);--fw-spring:cubic-bezier(.34,1.45,.64,1);transition:background-color .6s ease,color .4s ease,--fw-g1 .9s ease,--fw-g2 .9s ease,--fw-g3 .9s ease,--fw-g4 .9s ease}
+.workspace{position:relative;isolation:isolate;--accent-2:#1e88e5;--sheen:#ffffffb3;--edge-hi:#ffffffe6;--edge-lo:#ffffff4d;--highlight:#ffffffcc;--shadow:0 1px 2px #1b1f4a0d,0 14px 36px -14px #2f2a8a40;--reveal:color-mix(in srgb,var(--fw-accent,var(--accent)) 14%,transparent);--fw-g1:var(--fw-glow-1,#c2cfff);--fw-g2:var(--fw-glow-2,#dcc6ff);--fw-g3:var(--fw-glow-3,#ffcfe8);--fw-g4:var(--fw-glow-4,#b5f0f3);--fw-ease:cubic-bezier(.2,.8,.2,1);--fw-spring:cubic-bezier(.34,1.45,.64,1)}
 .workspace.dark{--accent-2:#5cd6ff;--sheen:#ffffff17;--edge-hi:#ffffff38;--edge-lo:#ffffff0a;--highlight:#ffffff1f;--shadow:0 1px 2px #00000040,0 22px 50px -22px #000000d9;--reveal:color-mix(in srgb,var(--fw-accent,var(--accent)) 20%,transparent);--fw-g1:var(--fw-glow-1,#3346d6b3);--fw-g2:var(--fw-glow-2,#7b3fe4a6);--fw-g3:var(--fw-glow-3,#d23d9373);--fw-g4:var(--fw-glow-4,#0fa3b18c)}
 .workspace::before,.workspace::after{content:"";position:fixed;inset:-12vmax;z-index:-1;pointer-events:none}
 .workspace::before{background:radial-gradient(42vmax 36vmax at 16% 18%,var(--fw-g1),transparent 70%),radial-gradient(38vmax 34vmax at 86% 82%,var(--fw-g2),transparent 70%)}
@@ -24,7 +23,7 @@ body:has(.workspace){height:auto;overflow:visible}
 .workspace .glass::after{background:radial-gradient(460px circle at var(--fw-mx,50%) var(--fw-my,-60%),var(--reveal),transparent 60%);opacity:0;transition:opacity .4s ease}
 .workspace .glass:hover::after{opacity:1}
 .workspace .metric-card{background-image:radial-gradient(160px 130px at 100% 0,color-mix(in srgb,var(--fw-accent,var(--accent)) 24%,transparent),transparent 70%),linear-gradient(150deg,var(--sheen),transparent 48%)}
-.workspace :is(.metric-card,.widget){transition:box-shadow .35s ease,background-color .6s ease,border-color .6s ease}
+.workspace :is(.metric-card,.widget){transition:box-shadow .35s ease}
 .workspace :is(.metric-card,.widget):hover{box-shadow:inset 0 1px 0 var(--highlight),var(--shadow),0 22px 44px -22px color-mix(in srgb,var(--fw-accent,var(--accent)) 50%,transparent)}
 
 /* Typography accents. Large text only, so the accent end of each gradient keeps 3:1 contrast. */
@@ -327,7 +326,7 @@ body:has(.workspace){height:auto;overflow:visible}
 .workspace::before{animation:fw-drift-a 36s ease-in-out infinite alternate;animation-play-state:var(--fw-ambient-motion,running)}
 .workspace::after{animation:fw-drift-b 44s ease-in-out infinite alternate;animation-play-state:var(--fw-ambient-motion,running)}
 .workspace :is(.metrics,.dashboard-grid)>:nth-child(2){--fw-i:1}.workspace :is(.metrics,.dashboard-grid)>:nth-child(3){--fw-i:2}.workspace :is(.metrics,.dashboard-grid)>:nth-child(4){--fw-i:3}.workspace :is(.metrics,.dashboard-grid)>:nth-child(5){--fw-i:4}.workspace :is(.metrics,.dashboard-grid)>:nth-child(n+6){--fw-i:5}
-.workspace.fw-motion :is(.glass:not(.sidebar,.palette),.page-heading){--fw-delay:calc(var(--fw-i,0) * 70ms + 40ms);transition-property:opacity,translate,scale,transform,box-shadow,background-color,border-color;transition-duration:.5s,.8s,.8s,.35s,.35s,.6s,.6s;transition-timing-function:ease,var(--fw-spring),var(--fw-spring),var(--fw-spring),ease,ease,ease;transition-delay:var(--fw-delay),var(--fw-delay),var(--fw-delay),0s,0s,0s,0s}
+.workspace.fw-motion :is(.glass:not(.sidebar,.palette),.page-heading){--fw-delay:calc(var(--fw-i,0) * 70ms + 40ms);transition-property:opacity,translate,scale,transform,box-shadow;transition-duration:.5s,.8s,.8s,.35s,.35s;transition-timing-function:ease,var(--fw-spring),var(--fw-spring),var(--fw-spring),ease;transition-delay:var(--fw-delay),var(--fw-delay),var(--fw-delay),0s,0s}
 @starting-style{.workspace.fw-motion :is(.glass:not(.sidebar,.palette),.page-heading){opacity:0;translate:0 24px;scale:.97}}
 .workspace .metric-card:hover{transform:translateY(-4px)}
 .workspace .nav-icon{transition:transform .4s var(--fw-spring)}

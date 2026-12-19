@@ -63,6 +63,59 @@ public class WorkspaceThemeServiceTests
     }
 
     [Fact]
+    public void UseInitialTheme_selects_a_remembered_read_only_theme_before_loading()
+    {
+        var service = store.CreateService();
+        var changes = 0;
+        service.Changed += () => changes++;
+
+        service.UseInitialTheme("ember");
+
+        Assert.Equal("ember", service.ActiveTheme.Id);
+        Assert.Equal(0, changes);
+    }
+
+    [Fact]
+    public async Task UseInitialTheme_resolves_a_remembered_custom_theme_once_loaded()
+    {
+        var custom = InMemoryWorkspaceThemeStore.CustomTheme();
+        store.Data = new([custom], null);
+        var service = store.CreateService();
+
+        service.UseInitialTheme(custom.Id);
+        Assert.Equal("aurora", service.ActiveTheme.Id);
+        await service.LoadAsync();
+
+        Assert.Equal(custom.Id, service.ActiveTheme.Id);
+    }
+
+    [Fact]
+    public async Task UseInitialTheme_falls_back_to_the_default_when_the_remembered_theme_is_gone()
+    {
+        var service = store.CreateService();
+
+        service.UseInitialTheme("custom-000000000000");
+        await service.LoadAsync();
+
+        Assert.Equal("aurora", service.ActiveTheme.Id);
+        await service.SetActiveThemeAsync("aurora");
+        Assert.Empty(store.Saves);
+    }
+
+    [Fact]
+    public async Task Saved_state_wins_over_the_remembered_theme_and_late_hints_are_ignored()
+    {
+        store.Data = new([], "ocean");
+        var service = store.CreateService();
+
+        service.UseInitialTheme("ember");
+        await service.LoadAsync();
+        service.UseInitialTheme("midnight");
+
+        Assert.Equal("ocean", service.ActiveTheme.Id);
+    }
+
+    [Fact]
     public async Task LoadAsync_restores_custom_themes_and_active_theme()
     {
         var custom = InMemoryWorkspaceThemeStore.CustomTheme() with { Name = "  Mine  ", IsReadOnly = true };

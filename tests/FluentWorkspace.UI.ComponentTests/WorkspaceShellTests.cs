@@ -1,3 +1,4 @@
+using Bunit.TestDoubles;
 using FluentWorkspace.UI.Components;
 using Microsoft.AspNetCore.Components;
 
@@ -6,7 +7,14 @@ namespace FluentWorkspace.UI.ComponentTests;
 public class WorkspaceShellTests : WorkspaceTestContext
 {
     // The shell reads RendererInfo to decide when entrance motion is safe; the demo runs Interactive Server.
-    public WorkspaceShellTests() => SetRendererInfo(new RendererInfo("Server", isInteractive: true));
+    public WorkspaceShellTests()
+    {
+        PersistentState = AddBunitPersistentComponentState();
+        SetRendererInfo(new RendererInfo("Server", isInteractive: true));
+    }
+
+    // Stands in for state handed from prerendering to the interactive render.
+    private BunitPersistentComponentState PersistentState { get; }
 
     private IRenderedComponent<WorkspaceShell> RenderShell(Action<ComponentParameterCollectionBuilder<WorkspaceShell>>? parameters = null)
     {
@@ -110,5 +118,98 @@ public class WorkspaceShellTests : WorkspaceTestContext
 
         static string Scope(IRenderedComponent<WorkspaceShell> cut) => cut.Find(".workspace").ClassList.Single(c => c.StartsWith("fw-ts-", StringComparison.Ordinal));
         Assert.NotEqual(Scope(first), Scope(second));
+    }
+
+    private BunitJSModuleInterop SetupController(bool? storedDark, bool browserResponds = true)
+    {
+        var controller = JSInterop.SetupModule("./_content/FluentWorkspace.UI/workspace.js").SetupModule("attach", _ => true);
+        var getDark = controller.Setup<bool?>("getDark", _ => true);
+        if (browserResponds) getDark.SetResult(storedDark); // Otherwise the browser state never arrives.
+        foreach (var identifier in new[] { "beginThemeChange", "endThemeChange", "remember", "setDark" }) controller.SetupVoid(identifier, _ => true).SetVoidResult();
+        return controller;
+    }
+
+    private static int Calls(BunitJSModuleInterop controller, string identifier) => controller.Invocations.Count(i => i.Identifier == identifier);
+
+    private static IEnumerable<string?> Remembered(BunitJSModuleInterop controller) =>
+        controller.Invocations.Where(i => i.Identifier == "remember").Select(i => i.Arguments[0] as string);
+
+    [Theory]
+    [InlineData("1.1.ember", "ember", "dark")]
+    [InlineData("0.0.ocean", "ocean", "light")]
+    [InlineData("0.1.custom-0123456789ab", "aurora", "dark")] // Custom themes resolve after loading; meanwhile the default theme renders in the remembered mode.
+    [InlineData("not-a-preference", "aurora", "light")]
+    public void First_render_uses_the_preference_carried_over_from_prerendering(string remembered, string themeId, string mode)
+    {
+        PersistentState.Persist("fw-shell:fluent-workspace-theme", remembered);
+        SetupController(storedDark: null, browserResponds: false);
+
+        var cut = Render<WorkspaceShell>();
+
+        var workspace = cut.Find(".workspace");
+        Assert.Equal(themeId, workspace.GetAttribute("data-fw-theme"));
+        Assert.Contains(mode, workspace.ClassList);
+        Assert.Contains($"color-scheme:{mode};", ThemeCss(cut));
+    }
+
+    [Fact]
+    public void Restored_mode_is_kept_when_the_browser_has_no_stored_mode()
+    {
+        PersistentState.Persist("fw-shell:fluent-workspace-theme", "1.1.aurora");
+        var controller = SetupController(storedDark: null);
+
+        var cut = RenderShell();
+
+        cut.WaitForAssertion(() => Assert.Equal(["1.1.aurora"], Remembered(controller)));
+        Assert.Contains("dark", cut.Find(".workspace").ClassList);
+        Assert.Equal(0, Calls(controller, "beginThemeChange"));
+    }
+
+    [Fact]
+    public void Remembers_the_preference_and_cross_fades_mode_changes()
+    {
+        var controller = SetupController(storedDark: false);
+        var cut = RenderShell();
+
+        cut.WaitForAssertion(() => Assert.Equal(["0.0.aurora"], Remembered(controller)));
+        Assert.Equal(0, Calls(controller, "beginThemeChange")); // Nothing changed after loading, so no cross-fade.
+
+        Button(cut, "Switch to dark mode").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(["0.0.aurora", "1.1.aurora"], Remembered(controller)));
+        Assert.Contains("dark", cut.Find(".workspace").ClassList);
+        Assert.Equal(1, Calls(controller, "beginThemeChange"));
+        Assert.Equal(1, Calls(controller, "endThemeChange"));
+        controller.VerifyInvoke("setDark");
+    }
+
+    [Fact]
+    public void Cross_fades_when_loading_changes_what_the_first_render_showed()
+    {
+        Store.Data = new([], "ember");
+        var controller = SetupController(storedDark: true);
+
+        var cut = RenderShell();
+
+        cut.WaitForAssertion(() => Assert.Equal(["1.1.ember"], Remembered(controller)));
+        Assert.Contains("dark", cut.Find(".workspace").ClassList);
+        Assert.Equal(1, Calls(controller, "beginThemeChange"));
+        Assert.Equal(1, Calls(controller, "endThemeChange"));
+    }
+
+    [Fact]
+    public async Task Switching_themes_cross_fades_but_editing_a_theme_applies_instantly()
+    {
+        var controller = SetupController(storedDark: false);
+        var cut = RenderShell();
+        var draft = Themes.CreateDraft();
+
+        await cut.InvokeAsync(() => Themes.SetPreview(draft));
+        cut.WaitForAssertion(() => Assert.Equal(1, Calls(controller, "endThemeChange")));
+        await cut.InvokeAsync(() => Themes.SetPreview(draft with { Radius = 6 }));
+
+        cut.WaitForAssertion(() => Assert.Contains("--fw-radius:6px;", ThemeCss(cut)));
+        Assert.Equal(1, Calls(controller, "beginThemeChange"));
+        Assert.Equal(["0.0.aurora"], Remembered(controller)); // Previews are not remembered.
     }
 }
