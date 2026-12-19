@@ -1,7 +1,7 @@
 # Visual and interaction design contract
 
 ## Visual language
-Pane-inspired vivid glass workspace: frosted translucent cards (blur + saturation, gradient rim light, inner highlight, soft depth shadow) floating over slowly drifting colour glows, with a violet→blue/cyan accent pair. Gradients are reserved for the system: ambient background, card rims, accent fills (bars, progress, active nav), metric values and the page title. Keep whitespace generous and typography clear; avoid heavy borders, nested glass panels, page-specific gradients and decorative badges. Use one primary action per section where practical.
+Pane-inspired vivid glass workspace: frosted translucent cards (blur + saturation, gradient rim light, inner highlight, soft depth shadow) floating over slowly drifting colour glows, with a violet→blue/cyan accent pair. Gradients are reserved for the system: ambient background, card rims, accent fills (bars, progress, active nav), metric values and the page title. Keep whitespace generous and typography clear; avoid heavy borders, nested glass panels, page-specific gradients and decorative badges. Use one primary action per section where practical. Glass is a theme option: a theme with `Glass` off (and users who request reduced transparency) gets solid cards with a subtle border and no blur, sheen or specular edge; the layout, accents, glows and motion stay the same. Components must not depend on translucency to be legible.
 
 ## Motion
 Motion is fast and springy ("woosh"): cards and rows slide/scale in with a short stagger, bars grow from the baseline, progress fills sweep with a sheen, cards lift on hover and a pointer-following glow lights the glass. All motion is CSS (`@starting-style`, transitions, View Transitions) inside `prefers-reduced-motion: no-preference`; reduced motion shows final state immediately and stops the ambient drift. Theme and mode changes use a single page cross-fade (View Transition), never per-element colour transitions, because repainting every blurred surface each frame is slow. Entrances are gated by the shell's `fw-motion` class (added after the first interactive render, or immediately for static SSR) so the Blazor prerender → interactive DOM swap does not play animations twice. Bars/progress hold at zero only until `fw-motion` arrives, with a 4s CSS fallback reveal. Never make content depend on animation to become visible.
@@ -12,6 +12,7 @@ Motion is fast and springy ("woosh"): cards and rows slide/scale in with a short
 | `--fw-accent` | primary accent; light #6d5dfc; dark #a59bff |
 | `--fw-accent-2` | secondary gradient accent (graphics only, not text); light #1e88e5; dark #5cd6ff |
 | `--fw-surface` | glass fill; light #ffffff8c; dark #141a30a6 |
+| `--fw-surface-solid` | opaque card fill used when glass is off (`.fw-solid` or reduced transparency); themes set it to the surface composited over the background; fallback light #f8f9fd, dark #10162a |
 | `--fw-glow-1` … `--fw-glow-4` | ambient background glows; light #c2cfff / #dcc6ff / #ffcfe8 / #b5f0f3; dark #3346d6b3 / #7b3fe4a6 / #d23d9373 / #0fa3b18c |
 | `--fw-ambient-motion` | `running` (default) or `paused` to stop the ambient drift |
 | `--fw-radius` | 18px |

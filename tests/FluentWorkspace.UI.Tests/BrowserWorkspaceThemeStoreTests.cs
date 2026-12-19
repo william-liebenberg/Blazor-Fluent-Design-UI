@@ -58,6 +58,20 @@ public class BrowserWorkspaceThemeStoreTests
     }
 
     [Fact]
+    public async Task Themes_saved_before_the_glass_option_load_as_glass_and_the_option_round_trips()
+    {
+        var theme = InMemoryWorkspaceThemeStore.CustomTheme();
+        await CreateStore().SaveAsync(new([theme with { Glass = false }], null), TestContext.Current.CancellationToken);
+        Assert.False(Assert.Single((await CreateStore().LoadAsync(TestContext.Current.CancellationToken))!.CustomThemes).Glass);
+
+        var json = js.Storage["fluent-workspace-themes"];
+        js.Storage["fluent-workspace-themes"] = System.Text.RegularExpressions.Regex.Replace(json, ",?\"glass\":false", "");
+        Assert.DoesNotContain("glass", js.Storage["fluent-workspace-themes"]);
+
+        Assert.True(Assert.Single((await CreateStore().LoadAsync(TestContext.Current.CancellationToken))!.CustomThemes).Glass);
+    }
+
+    [Fact]
     public async Task Corrupt_json_surfaces_as_an_exception_for_the_service_to_handle()
     {
         js.Storage["fluent-workspace-themes"] = "{not json";

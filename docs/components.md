@@ -21,7 +21,7 @@ All components are in `FluentWorkspace.UI.Components`; theming types (`Workspace
 WorkspaceShell uses normal document scrolling. Fluent UI Blazor v5 locks `body` to the viewport (`height: 100dvh; overflow: hidden`) for its own layout components, so `workspace.css` restores scrolling with `body:has(.workspace)`; Fluent's dialog scroll lock (`body:has(.prevent-scroll)`) still applies. Do not wrap the shell in another fixed-height scroll container.
 
 ## Themes
-A theme (`WorkspaceTheme`) is a named set of workspace tokens with a light palette, a dark palette or both (`Modes`: `Light`, `Dark`, `Both`). Each `WorkspaceThemePalette` holds `#rrggbb` colours for background, card surface (plus opacity), text, muted text, accent, secondary accent, four ambient glows (plus opacity) and an optional Fluent `Brand` colour; the theme also sets corner radius (0–32px) and glass blur (0–48px).
+A theme (`WorkspaceTheme`) is a named set of workspace tokens with a light palette, a dark palette or both (`Modes`: `Light`, `Dark`, `Both`). Each `WorkspaceThemePalette` holds `#rrggbb` colours for background, card surface (plus opacity), text, muted text, accent, secondary accent, four ambient glows (plus opacity) and an optional Fluent `Brand` colour; the theme also sets corner radius (0–32px), glass blur (0–48px) and `Glass` (default `true`). With `Glass = false` the shell adds `fw-solid` to `.workspace`: cards use the opaque `--fw-surface-solid` (the surface composited over the background at its opacity, which is exactly what the contrast checks measure) with a subtle border. Backdrop blur, sheen and specular edges are dropped, while ambient glows (set glow strength to 0 for a flat page), the pointer edge glow, hover reveal and motion remain. Solid surfaces are also cheaper to render. The theme editor's **Glass surfaces** switch controls it. Themes saved before this option load as glass. Independently of the theme, users whose OS asks to reduce transparency (`prefers-reduced-transparency: reduce`, where the browser supports it) get solid surfaces too.
 
 - **Built-in themes** (`WorkspaceThemes`): Aurora (default, matches the stylesheet defaults), Ocean, Ember (light and dark), Daylight (light only) and Midnight (dark only). They are read-only; duplicate one to customise it.
 - **Switching:** the shell renders the active theme's tokens for the current mode. Themes that support both modes keep the user's light/dark toggle; single-mode themes force their mode and hide the toggle without overwriting the saved preference.
@@ -127,6 +127,7 @@ Load host CSS after the library stylesheet. Public override tokens inherit into 
   --fw-ambient-motion: paused; /* stop background drift, e.g. on low-power devices */
 }
 .workspace.dark { --fw-surface: #202b3cdd; --fw-glow-1: #1f5fbf99; }
+.workspace.fw-solid { --fw-surface-solid: #ffffff; } /* card colour when glass is off */
 ```
 These tokens style the workspace surfaces and the neutral parts of native controls (fills, hovers, strokes, corners), not the native Fluent brand accent. Themes set Fluent brand tokens from `Brand` (see Themes); to override them in CSS, set Fluent UI design tokens on `.workspace`, for example:
 ```css

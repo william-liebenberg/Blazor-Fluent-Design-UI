@@ -6,7 +6,7 @@
 @inject IServiceProvider ServiceProvider
 @* Zero-specificity theme tokens: host CSS overrides on .workspace still win. Values are validated hex colours and integers only. *@
 <style>@ThemeCss</style>
-<div class="workspace @scope @(dark ? "dark" : "light") @(collapsed ? "collapsed" : "") @(MotionEnabled ? "fw-motion" : "")" data-fw-theme="@Themes.EffectiveTheme.Id">
+<div class="workspace @scope @(dark ? "dark" : "light") @(Themes.EffectiveTheme.Glass ? "" : "fw-solid") @(collapsed ? "collapsed" : "") @(MotionEnabled ? "fw-motion" : "")" data-fw-theme="@Themes.EffectiveTheme.Id">
     <aside class="sidebar glass">
         <div class="brand"><span class="brand-mark">◈</span><span class="nav-label">@Brand</span></div>
         <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="@(() => collapsed = !collapsed)" aria-label="Toggle sidebar">☰</FluentButton>

@@ -18,6 +18,7 @@ internal static class WorkspaceThemeCss
 
         Add("--fw-background", WorkspaceThemeColor.Normalize(p.Background));
         Add("--fw-surface", WorkspaceThemeColor.WithOpacity(p.Surface, p.SurfaceOpacity));
+        Add("--fw-surface-solid", WorkspaceThemeColor.Composite(p.Surface, p.SurfaceOpacity, p.Background));
         Add("--fw-ink", WorkspaceThemeColor.Normalize(p.Ink));
         Add("--fw-muted", WorkspaceThemeColor.Normalize(p.Muted));
         Add("--fw-accent", WorkspaceThemeColor.Normalize(p.Accent));

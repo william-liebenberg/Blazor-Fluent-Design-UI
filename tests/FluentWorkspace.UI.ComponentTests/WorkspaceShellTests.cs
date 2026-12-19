@@ -1,5 +1,6 @@
 using Bunit.TestDoubles;
 using FluentWorkspace.UI.Components;
+using FluentWorkspace.UI.Testing;
 using Microsoft.AspNetCore.Components;
 
 namespace FluentWorkspace.UI.ComponentTests;
@@ -98,6 +99,21 @@ public class WorkspaceShellTests : WorkspaceTestContext
 
         await cut.InvokeAsync(() => Themes.SetPreview(null));
         cut.WaitForAssertion(() => Assert.Equal("ember", cut.Find(".workspace").GetAttribute("data-fw-theme")));
+    }
+
+    [Fact]
+    public async Task Themes_without_glass_render_solid_surfaces()
+    {
+        var solid = InMemoryWorkspaceThemeStore.CustomTheme() with { Glass = false };
+        Store.Data = new([solid], solid.Id);
+
+        var cut = RenderShell();
+
+        cut.WaitForAssertion(() => Assert.Contains("fw-solid", cut.Find(".workspace").ClassList));
+        Assert.Contains("--fw-surface-solid:#", ThemeCss(cut));
+
+        await cut.InvokeAsync(() => Themes.SetActiveThemeAsync("aurora"));
+        cut.WaitForAssertion(() => Assert.DoesNotContain("fw-solid", cut.Find(".workspace").ClassList));
     }
 
     [Fact]

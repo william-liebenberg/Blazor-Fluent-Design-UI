@@ -16,6 +16,7 @@ public class WorkspaceThemeCssTests
         Assert.Contains($"--fw-blur:{theme.Blur}px;", css);
         Assert.Contains($"--fw-background:{light.Background};", css);
         Assert.Contains($"--fw-surface:{WorkspaceThemeColor.WithOpacity(light.Surface, light.SurfaceOpacity)};", css);
+        Assert.Contains($"--fw-surface-solid:{WorkspaceThemeColor.Composite(light.Surface, light.SurfaceOpacity, light.Background)};", css);
         Assert.Contains($"--fw-ink:{light.Ink};", css);
         Assert.Contains($"--fw-muted:{light.Muted};", css);
         Assert.Contains($"--fw-accent:{light.Accent};", css);

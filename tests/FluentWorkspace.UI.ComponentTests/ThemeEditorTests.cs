@@ -189,6 +189,23 @@ public class ThemeEditorTests : WorkspaceTestContext
     }
 
     [Fact]
+    public async Task Turning_off_glass_hides_blur_previews_solid_cards_and_saves()
+    {
+        var cut = RenderLoaded();
+        Button(cut, "New theme").Click();
+        Assert.Contains("Glass blur", cut.Markup);
+        var glass = cut.FindComponents<FluentSwitch>().Single(s => s.Instance.Label == "Glass surfaces");
+
+        await cut.InvokeAsync(() => glass.Instance.ValueChanged.InvokeAsync(false));
+
+        Assert.DoesNotContain("Glass blur", cut.Markup);
+        Assert.False(Themes.PreviewTheme?.Glass);
+        Assert.Contains("--p-blur:0px", cut.Find(".fw-theme-preview").GetAttribute("style"));
+        Button(cut, "Create theme").Click();
+        Assert.False(Assert.Single(Themes.CustomThemes).Glass);
+    }
+
+    [Fact]
     public void Apply_activates_a_theme()
     {
         var cut = RenderLoaded();

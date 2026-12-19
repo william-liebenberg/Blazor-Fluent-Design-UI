@@ -52,8 +52,13 @@ public sealed record WorkspaceTheme
     public WorkspaceThemePalette? Dark { get; init; }
     /// <summary>Card corner radius in pixels (0–32).</summary>
     public int Radius { get; init; } = 18;
-    /// <summary>Glass blur in pixels (0–48).</summary>
+    /// <summary>Glass blur in pixels (0–48). Ignored when <see cref="Glass"/> is off.</summary>
     public int Blur { get; init; } = 24;
+    /// <summary>
+    /// Glass surfaces: translucent, blurred cards with edge light. When <c>false</c>, cards are solid (the surface colour composited over the
+    /// background at <see cref="WorkspaceThemePalette.SurfaceOpacity"/>), with no blur or specular edges. Solid surfaces are cheaper to render.
+    /// </summary>
+    public bool Glass { get; init; } = true;
     /// <summary>Built-in and application-provided themes are read-only; duplicate them to customise.</summary>
     [JsonIgnore] public bool IsReadOnly { get; init; }
 
