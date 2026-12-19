@@ -1,0 +1,111 @@
+@using System.Globalization
+<GlassCard Title="@Title" Class="fw-chart-card">
+    <HeaderActions>@if (!string.IsNullOrWhiteSpace(Description)) { <span class="muted">@Description</span> }</HeaderActions>
+    <ChildContent>
+        @if (_layout is not { } map)
+        {
+            <p class="muted fw-chart-empty">@EmptyText</p>
+        }
+        else
+        {
+            <div class="fw-heatmap-scroll">
+                <table class="fw-heatmap" style="--fw-weeks:@(map.Weeks)">
+                    <caption class="fw-sr-only">@Title, @Date(map.Start, "D") to @Date(map.End, "D"). @_summary</caption>
+                    <thead>
+                        <tr>
+                            <td></td>
+                            @for (var w = 0; w < map.Weeks; w++)
+                            {
+                                <th scope="col" class="fw-heatmap-month">@MonthLabel(w)</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var r = 0; r < 7; r++)
+                        {
+                            var row = r;
+                            var day = (DayOfWeek)(((int)_firstDay + row) % 7);
+                            <tr>
+                                <th scope="row" class="fw-heatmap-day"><span class="@(row % 2 == 1 ? null : "fw-sr-only")">@Culture.DateTimeFormat.GetAbbreviatedDayName(day)</span></th>
+                                @for (var w = 0; w < map.Weeks; w++)
+                                {
+                                    var date = map.Start.AddDays(w * 7 + row);
+                                    if (date > map.End)
+                                    {
+                                        <td class="fw-heat-cell out" aria-hidden="true"></td>
+                                    }
+                                    else
+                                    {
+                                        var value = map.Values.GetValueOrDefault(date);
+                                        var text = $"{Format(value)} {Unit} on {Date(date, "D")}";
+                                        <td class="fw-heat-cell" title="@text" style="@($"--fw-col:{w};--fw-row:{row}")"><span class="fw-heat-box" data-level="@ChartMath.HeatLevel(value, map.Max)" aria-hidden="true"></span><span class="fw-sr-only">@text</span></td>
+                                    }
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="fw-heatmap-footer">
+                <p class="muted" aria-hidden="true">@_summary</p>
+                <div class="fw-heatmap-scale" aria-hidden="true">
+                    <span>Less</span>@for (var level = 0; level <= 4; level++) { <span class="fw-heat-box" data-level="@level"></span> }<span>More</span>
+                </div>
+            </div>
+        }
+    </ChildContent>
+</GlassCard>
+@code {
+    private static CultureInfo Culture => CultureInfo.CurrentCulture;
+    private HeatmapLayout? _layout;
+    private DayOfWeek _firstDay;
+    private string _summary = "";
+
+    [Parameter] public string Title { get; set; } = "Activity";
+    [Parameter] public string? Description { get; set; }
+
+    /// <summary>Daily values. Days outside the displayed weeks, and zero, negative or non-finite values, are shown as empty.</summary>
+    [Parameter] public IReadOnlyList<HeatmapDay> Days { get; set; } = [];
+
+    /// <summary>Last day shown (the final column contains it). Defaults to the latest date in <see cref="Days"/>.</summary>
+    [Parameter] public DateOnly? EndDate { get; set; }
+
+    /// <summary>Number of week columns (1–53).</summary>
+    [Parameter] public int Weeks { get; set; } = 26;
+
+    /// <summary>First row of each column. Defaults to the current culture's first day of the week.</summary>
+    [Parameter] public DayOfWeek? FirstDayOfWeek { get; set; }
+
+    /// <summary>Plural noun for values in tooltips and the summary.</summary>
+    [Parameter] public string Unit { get; set; } = "contributions";
+
+    /// <summary>.NET format string for values; defaults to "0.##".</summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    [Parameter] public string EmptyText { get; set; } = "No activity yet.";
+
+    protected override void OnParametersSet()
+    {
+        Days ??= [];
+        _firstDay = FirstDayOfWeek ?? Culture.DateTimeFormat.FirstDayOfWeek;
+        DateOnly? end = EndDate ?? (Days.Count == 0 ? null : Days.Max(d => d.Date));
+        _layout = end is { } e ? ChartMath.CalendarHeatmap(Days, e, Weeks, _firstDay) : null;
+        _summary = _layout is not { } l ? "" :
+            l.ActiveDays == 0 ? $"No {Unit} in this period" :
+            $"{Format(l.Total)} {Unit} · {l.ActiveDays} active {(l.ActiveDays == 1 ? "day" : "days")} · busiest {Date(l.PeakDate!.Value, Culture.DateTimeFormat.MonthDayPattern)} ({Format(l.Max)})";
+    }
+
+    private string? MonthLabel(int week)
+    {
+        var start = _layout!.Start.AddDays(week * 7);
+        for (var d = 0; d < 7; d++)
+        {
+            if (start.AddDays(d) is { Day: 1 } first) return Date(first, "MMM");
+        }
+        // Label the first column with its month unless a month starts within the next two columns (the labels would overlap).
+        return week == 0 && !Enumerable.Range(7, 14).Any(d => start.AddDays(d).Day == 1) ? Date(start, "MMM") : null;
+    }
+
+    private string Format(double value) => ChartMath.Display(value, ValueFormat);
+    private static string Date(DateOnly date, string format) => date.ToString(format, Culture);
+}

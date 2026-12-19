@@ -1,0 +1,49 @@
+@if (_geometry is null)
+{
+    <span class="@($"fw-sparkline fw-sparkline-empty {Class}".TrimEnd())" role="img" aria-label="@($"{Label}: no data")"><span aria-hidden="true">—</span></span>
+}
+else
+{
+    <span class="@($"fw-sparkline {Class}".TrimEnd())" role="img" aria-label="@_summary" title="@_summary" style="@($"--fw-spark-h:{Math.Clamp(Height, 12, 240)}px")">
+        <svg viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            @if (ShowArea)
+            {
+                <defs><linearGradient id="@_gradientId" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="fw-sparkline-stop" /><stop offset="1" class="fw-sparkline-stop fw-sparkline-stop-end" /></linearGradient></defs>
+                <path class="fw-sparkline-area" d="@_geometry.Area" fill="@($"url(#{_gradientId})")" />
+            }
+            <path class="fw-sparkline-line" d="@_geometry.Line" vector-effect="non-scaling-stroke" />
+        </svg>
+        <span class="fw-sparkline-dot" aria-hidden="true" style="@($"left:{ChartMath.Num(_geometry.LastX)}%;top:{ChartMath.Num(_geometry.LastY / 32 * 100)}%")"></span>
+    </span>
+}
+@code {
+    private readonly string _gradientId = "fw-spark-" + Guid.NewGuid().ToString("N")[..10];
+    private SparklineGeometry? _geometry;
+    private string _summary = "";
+
+    /// <summary>Values in order (oldest first). Non-finite values leave a gap.</summary>
+    [Parameter] public IReadOnlyList<double> Values { get; set; } = [];
+
+    /// <summary>Accessible name, also used to start the text summary (for example "Completion rate, last 8 weeks").</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>Height in pixels (12–240). The sparkline fills the available width.</summary>
+    [Parameter] public int Height { get; set; } = 36;
+
+    [Parameter] public bool ShowArea { get; set; } = true;
+
+    /// <summary>.NET format string for values in the summary; defaults to "0.##".</summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _geometry = ChartMath.Sparkline(Values ?? []);
+        _summary = _geometry is null ? "" :
+            _geometry.Count == 1 ? $"{Label}: {Format(_geometry.Last)}" :
+            $"{Label}: {Format(_geometry.First)} to {Format(_geometry.Last)}, low {Format(_geometry.Min)}, high {Format(_geometry.Max)}";
+    }
+
+    private string Format(double value) => ChartMath.Display(value, ValueFormat);
+}

@@ -1,0 +1,117 @@
+<GlassCard Title="@Title" Class="fw-chart-card">
+    <HeaderActions>@if (!string.IsNullOrWhiteSpace(Description)) { <span class="muted">@Description</span> }</HeaderActions>
+    <ChildContent>
+        @if (Axes.Count < 3 || Series.Count == 0)
+        {
+            <p class="muted fw-chart-empty">@EmptyText</p>
+        }
+        else
+        {
+            <div class="fw-radar @(_active is null ? null : "has-active")">
+                <div class="fw-radar-figure" aria-hidden="true">
+                    <div class="fw-radar-plot">
+                        <svg viewBox="0 0 200 200" focusable="false">
+                            @foreach (var level in Levels)
+                            {
+                                <polygon class="fw-radar-ring" points="@Polygon(_ => level)" />
+                            }
+                            @for (var i = 0; i < Axes.Count; i++)
+                            {
+                                var (x, y) = ChartMath.Polar(i, Axes.Count, 1, Center, Center, Radius);
+                                <line class="fw-radar-spoke" x1="100" y1="100" x2="@ChartMath.Num(x)" y2="@ChartMath.Num(y)" />
+                            }
+                            @for (var s = 0; s < Series.Count; s++)
+                            {
+                                var series = Series[s];
+                                var index = s;
+                                <g class="fw-radar-series @(index % 2 == 1 ? "dashed" : null) @(index == _active ? "active" : null)" style="@($"{ChartMath.SeriesColor(index)};--fw-s:{index}")"
+                                   @onmouseenter="() => Activate(index)" @onmouseleave="Deactivate">
+                                    <polygon points="@Polygon(a => Ratio(series, a))" />
+                                    @for (var a = 0; a < Axes.Count; a++)
+                                    {
+                                        var (x, y) = ChartMath.Polar(a, Axes.Count, Ratio(series, a), Center, Center, Radius);
+                                        <circle cx="@ChartMath.Num(x)" cy="@ChartMath.Num(y)" r="3"><title>@($"{series.Name} · {Axes[a]}: {Format(Value(series, a))}")</title></circle>
+                                    }
+                                </g>
+                            }
+                        </svg>
+                        @for (var i = 0; i < Axes.Count; i++)
+                        {
+                            var angle = -Math.PI / 2 + 2 * Math.PI * i / Axes.Count;
+                            var (x, y) = ChartMath.Polar(i, Axes.Count, 1.1, Center, Center, Radius);
+                            <span class="fw-radar-label" style="@($"left:{ChartMath.Num(x / 2)}%;top:{ChartMath.Num(y / 2)}%;--fw-tx:{ChartMath.Num(-50 + 50 * Math.Cos(angle))};--fw-ty:{ChartMath.Num(-50 + 50 * Math.Sin(angle))}")">@Axes[i]</span>
+                        }
+                    </div>
+                </div>
+                <div class="fw-radar-side">
+                    <ul class="fw-chart-legend">
+                        @for (var s = 0; s < Series.Count; s++)
+                        {
+                            var index = s;
+                            <li class="@(index % 2 == 1 ? "dashed" : null) @(index == _active ? "active" : null)" style="@ChartMath.SeriesColor(index)" @onmouseenter="() => Activate(index)" @onmouseleave="Deactivate">
+                                <i class="fw-legend-swatch" aria-hidden="true"></i>
+                                <span class="fw-legend-label">@Series[index].Name</span>
+                                <span class="fw-legend-value muted">avg @Format(Average(Series[index]))</span>
+                            </li>
+                        }
+                    </ul>
+                    <p class="muted fw-radar-scale">Scale 0–@Format(_max)</p>
+                </div>
+                <table class="fw-sr-only">
+                    <caption>@Title</caption>
+                    <thead><tr><td></td>@foreach (var series in Series) { <th scope="col">@series.Name</th> }</tr></thead>
+                    <tbody>
+                        @for (var a = 0; a < Axes.Count; a++)
+                        {
+                            var axis = a;
+                            <tr><th scope="row">@Axes[axis]</th>@foreach (var series in Series) { <td>@Format(Value(series, axis))</td> }</tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </ChildContent>
+</GlassCard>
+@code {
+    private const double Center = 100, Radius = 78;
+    private static readonly double[] Levels = [0.25, 0.5, 0.75, 1];
+    private double _max = 1;
+    private int? _active;
+
+    [Parameter] public string Title { get; set; } = "Comparison";
+    [Parameter] public string? Description { get; set; }
+
+    /// <summary>Axis labels, clockwise from the top. At least three are required.</summary>
+    [Parameter] public IReadOnlyList<string> Axes { get; set; } = [];
+
+    /// <summary>Series to overlay; each has one value per axis (missing values are drawn as zero). Alternate series use dashed outlines.</summary>
+    [Parameter] public IReadOnlyList<ChartSeries> Series { get; set; } = [];
+
+    /// <summary>Value at the outer ring. Defaults to the largest value; values are clamped to 0–Max.</summary>
+    [Parameter] public double? Max { get; set; }
+
+    /// <summary>.NET format string for values; defaults to "0.##".</summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    [Parameter] public string EmptyText { get; set; } = "Add at least three axes and one series to draw this chart.";
+
+    protected override void OnParametersSet()
+    {
+        Axes ??= [];
+        Series ??= [];
+        var largest = Series.SelectMany(s => s.Values ?? []).Where(double.IsFinite).DefaultIfEmpty(0).Max();
+        _max = Max is double m && double.IsFinite(m) && m > 0 ? m : largest > 0 ? largest : 1;
+        if (_active >= Series.Count) _active = null;
+    }
+
+    private double Value(ChartSeries series, int axis) => series.Values is { } v && axis < v.Count ? v[axis] : double.NaN;
+    private double Ratio(ChartSeries series, int axis) => double.IsFinite(Value(series, axis)) ? Math.Clamp(Value(series, axis) / _max, 0, 1) : 0;
+    private double Average(ChartSeries series) => Enumerable.Range(0, Axes.Count).Select(a => Value(series, a)).Where(double.IsFinite).DefaultIfEmpty(double.NaN).Average();
+
+    private string Polygon(Func<int, double> ratio) =>
+        string.Join(' ', Enumerable.Range(0, Axes.Count).Select(a => { var (x, y) = ChartMath.Polar(a, Axes.Count, ratio(a), Center, Center, Radius); return $"{ChartMath.Num(x)},{ChartMath.Num(y)}"; }));
+
+    private void Activate(int index) => _active = index;
+    private void Deactivate() => _active = null;
+    private string Format(double value) => ChartMath.Display(value, ValueFormat);
+}

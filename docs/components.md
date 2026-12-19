@@ -9,6 +9,12 @@ All components are in `FluentWorkspace.UI.Components`; theming types (`Workspace
 | PageHeader | Title, Eyebrow, Description, Actions |
 | ProgressCard | Title, Items (IReadOnlyList<ProgressItem>) |
 | BarChartCard | Title, Description, Points (IReadOnlyList<ChartPoint>) |
+| Sparkline | Values (IReadOnlyList<double>), Label (required; used in the accessible summary), Height (px, 12–240, default 36), ShowArea (default true), ValueFormat, Class |
+| DonutChartCard | Title, Description, Segments (IReadOnlyList<ChartSegment>), TotalLabel, ValueFormat, EmptyText |
+| RadarChartCard | Title, Description, Axes (IReadOnlyList<string>), Series (IReadOnlyList<ChartSeries>), Max (default: largest value), ValueFormat, EmptyText |
+| TimelineCard | Title, Description, Items (IReadOnlyList<TimelineItem>), EmptyText |
+| CalendarHeatmapCard | Title, Description, Days (IReadOnlyList<HeatmapDay>), EndDate (default: latest day), Weeks (1–53, default 26), FirstDayOfWeek (default: current culture), Unit (default "contributions"), ValueFormat, EmptyText |
+| WorkspaceCalendar | Entries (IReadOnlyList<CalendarEntry>), View / ViewChanged (default Week), Date / DateChanged (DateOnly?; default today), AvailableViews, FirstDayOfWeek (default: current culture), FirstHour (7), LastHour (21), HourHeight (px, 28–120, default 48), SlotMinutes (5–240, default 30), MaxEventsPerDay (1–10, default 3), AgendaDays (1–90, default 14), TimeZone (default: server local), Title, ShowDetails (default true), DetailsActions (RenderFragment<CalendarEntry>), ToolbarContent, ShowAlarms (default true), SnoozeMinutes (default 5; 0 hides snooze), OnAlarm, OnEntrySelected, OnSlotSelected, Loading, LoadingText, EmptyText, Class |
 | ThemePicker | Label (visible label; otherwise labelled "Theme" for assistive technology), Width, Class, OnThemeChanged (EventCallback<WorkspaceTheme>) |
 | ThemeEditor | Class, OnThemeSaved (EventCallback<WorkspaceTheme>), OnThemeDeleted (EventCallback<string> theme id) |
 
@@ -37,6 +43,73 @@ builder.Services.AddFluentWorkspace(themes =>
 - **Native Fluent controls:** when a palette sets `Brand`, the shell derives Fluent brand tokens (`--colorBrandBackground`, hover/pressed, `--colorBrandForeground1`, links, compound brand and strokes) for that mode, scoped to `.workspace`. Without `Brand`, Fluent's defaults remain.
 - **Limitation:** saved themes load after the interactive circuit starts, so prerendered HTML uses the default theme and switches once loaded (the same brief flash as the existing light/dark preference).
 
+## Charts
+All charts are SVG/CSS inside the library (no chart library, no JavaScript). Pick the chart by question:
+
+| Use | Component | Data |
+|---|---|---|
+| Trend beside a KPI | Sparkline (inside MetricCard's ChildContent) | Ordered values; `NaN` starts a gap; negatives allowed |
+| Totals per category | BarChartCard | Nonnegative `ChartPoint`s |
+| Share of a whole | DonutChartCard | `ChartSegment`s; non-positive/non-finite slices count as 0 and are only listed in the legend; keep to about 6 slices |
+| Profiles across 3+ dimensions | RadarChartCard | Axes plus 1–3 `ChartSeries` on one scale; values clamp to 0..Max; missing or non-finite values plot at the centre and read as "—" |
+| Dated milestones and status | TimelineCard | `TimelineItem(Title, When, Description, State)`; `When` is display text, so order items yourself |
+| Daily activity over months | CalendarHeatmapCard | `HeatmapDay`s; same-day values are summed; days outside the range and non-positive values are ignored |
+
+- **Colours:** series use `--chart-1`…`--chart-6` (accent, secondary accent, then pink, amber, teal, blue tuned per mode), overridable with `--fw-chart-1`…`--fw-chart-6`. The heatmap uses accent intensity in five levels (0–4, quartiles of the busiest day).
+- **Non-colour cues:** legends list every value and percentage; the second radar series is dashed; timeline states show text and a marker glyph; heatmap cells have per-day labels and the busiest day is named in the summary.
+- **Assistive technology:** Sparkline and the donut are `role="img"` with a text summary; the radar exposes a hidden data table; the timeline is an ordered list (`aria-current="step"` on the current item); the heatmap is a table with weekday row headers, month column headers, a caption and a text summary.
+- **Interaction:** hovering a donut segment, radar series or legend entry highlights it (needs an interactive render mode; static SSR shows the same data without highlighting). Charts are not keyboard-focusable because all values are already available as text.
+- **Responsive:** charts use container queries, so the donut and radar stack their legends in narrow cards; the heatmap scrolls horizontally inside its card when there are more weeks than fit.
+- **Formatting:** values use `ValueFormat` with the current culture, so set the request culture as needed. Built-in words (timeline state names, "active days", "busiest", "Less/More", "Scale") are English.
+
+## Calendar
+`WorkspaceCalendar` shows consumer-owned entries in Month, Week, Day and Agenda views, with a details panel and alarms. It never changes entries; wire `OnSlotSelected`, `OnEntrySelected` and `DetailsActions` to your own create, edit and delete flows.
+
+- **Entries** (`CalendarEntry(Id, Title, Start, End)` with `AllDay`, `Location`, `Description`, `Color` 1–6 → `--fw-chart-N`, `Alarms`):
+  - Timed entries span `Start` up to (not including) `End`, from minutes to weeks. An `End` at or before `Start` is a zero-length reminder.
+  - All-day entries (`CalendarEntry.ForDays(id, title, first, last)`) cover whole dates, inclusive.
+  - Times are wall-clock times in the calendar's time zone; `DateTime.Kind` is ignored. `Id` must be unique and stable; selection and alarms follow it across parameter updates.
+  - Recurrence is not built in: expand repeating entries for the visible range yourself.
+- **Layout:**
+  - All-day entries and entries of 24 hours or more are bars: in Week/Day view they sit in the all-day lane, in Month view they span the week row. Bars that continue past the visible range show `‹`/`›` and squared ends.
+  - Shorter timed entries are positioned blocks in Week/Day view. Overlapping entries split the column, and entries crossing midnight appear on each day.
+  - The hour range is `FirstHour`–`LastHour` and widens automatically to fit visible entries. Blocks shorter than 20 minutes still get a readable minimum height. A line marks the current time.
+  - Month view shows `MaxEventsPerDay` lanes and a "+N more" button that opens Day view. Day numbers and Week column headers also open Day view (when available).
+  - Agenda lists `AgendaDays` days from the anchor date. Multi-day entries appear on each day with "day k of n".
+- **Navigation:** previous/next/Today and the view buttons are internal state; use `@bind-View`/`@bind-Date` to persist or drive them. A changed `View` or `Date` parameter replaces the internal state.
+- **Slots:** with `OnSlotSelected`, clicking an empty time raises a `CalendarSlot` snapped to `SlotMinutes` (Week/Day). Clicking an all-day or month cell raises an all-day slot for that date. Slot picking is pointer-only, so always provide a keyboard path such as a New button.
+- **Alarms** (`CalendarAlarm(At, Label)`, or `CalendarAlarm.Before(start, lead, label)`):
+  - Each alarm fires once when the calendar clock passes `At`, raising `OnAlarm` with a `CalendarAlarmNotification`.
+  - With `ShowAlarms`, a banner (`aria-live="assertive"`, up to 5) offers Snooze (`SnoozeMinutes`) and Dismiss.
+  - Alarms only run while the calendar is rendered interactively. Alarms that came due before it rendered, or while the user was on another page, do not fire. Use a server-side scheduler or push notifications for guaranteed delivery.
+  - The clock is the registered `TimeProvider` (default `TimeProvider.System`), so tests can control time.
+- **Time zone:** with Interactive Server rendering, "now" and "today" default to the server's local time zone. Pass `TimeZone` (for example the user's zone) when that differs.
+- **Accessibility:**
+  - The calendar is a labelled region and the period title is a polite live region.
+  - Every entry is a button whose accessible text includes the full date, time, duration, location and alarm count.
+  - Day buttons announce "today" and the event count; the alarm glyph has a text alternative. Selecting an entry moves focus to the details heading.
+  - Status does not rely on colour: past entries are faded *and* described by time, current entries have an outline, and continuation uses arrows.
+- **States:** `Loading` sets `aria-busy` and shows `LoadingText`; `EmptyText` appears when nothing is in range.
+- **Motion:** entries fade in and alarms ring once; both are disabled by `prefers-reduced-motion`. Forced-colours mode uses system colours and borders.
+- **Strings:** UI text (view names, "Today", "All day", alarm messages) is English. Dates and times use the current culture.
+
+```razor
+<WorkspaceCalendar Entries="@entries" @bind-View="view" @bind-Date="date"
+                   OnSlotSelected="StartNewEvent" OnAlarm="Notify">
+    <DetailsActions Context="entry">
+        <FluentButton OnClick="() => Edit(entry.Id)">Edit</FluentButton>
+    </DetailsActions>
+</WorkspaceCalendar>
+
+@code {
+    IReadOnlyList<CalendarEntry> entries = [
+        new("review", "Design review", today.AddHours(13), today.AddHours(14)) { Location = "Room 4", Color = 2,
+            Alarms = [CalendarAlarm.Before(today.AddHours(13), TimeSpan.FromMinutes(15))] },
+        CalendarEntry.ForDays("leave", "Annual leave", DateOnly.FromDateTime(today).AddDays(7), DateOnly.FromDateTime(today).AddDays(11)),
+    ];
+}
+```
+
 ## Custom theme with CSS
 Load host CSS after the library stylesheet. Public override tokens inherit into the shell and take precedence over the active theme (defaults in `docs/design-system.md`). Example:
 ```css
@@ -61,6 +134,8 @@ Light/dark mode is managed by the shell: the workspace preference is stored in l
 - The shell adds `fw-motion` to `.workspace` after its first interactive render (immediately for static SSR). Entrance animations (`@starting-style`) only run while it is present, so prerendered content does not animate twice.
 - Children of `.metrics` and `.dashboard-grid` are staggered automatically (first 5). Hosts can stagger their own grids by setting `--fw-i: <index>` on children.
 - BarChartCard grows bars from the baseline, highlights the highest value and reveals each value on pointer hover (every value is always present in the DOM for assistive technology). ProgressCard fills with a staggered sweep and sheen using the Fluent progress bar's public `indicator` part.
+- WorkspaceCalendar entries fade in when the period changes, and fired alarms ring once.
+- Charts animate in once: sparklines wipe in and ping the latest point, donut segments sweep around, radar series scale from the centre, timeline entries slide in (the current one pulses), and heatmap cells ripple diagonally. Without `fw-motion` the visuals are revealed after a short fallback, so they are never left hidden.
 - `workspace.js` sets `--fw-mx`/`--fw-my` on the hovered `.glass` element for the pointer glow (fine pointers only; listener removed on dispose).
 - `prefers-reduced-motion: reduce` disables all of the above; `forced-colors` drops decorative layers and gradient text.
 - Uses `@starting-style`, `@property`, `color-mix()` and `backdrop-filter`; older browsers fall back to static glass without entrance motion. Many blurred cards over animated glows cost GPU time; pause ambient motion if needed.

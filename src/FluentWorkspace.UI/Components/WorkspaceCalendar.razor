@@ -1,0 +1,293 @@
+@using System.Globalization
+<GlassCard Class="@($"fw-calendar {Class}".TrimEnd())">
+    <section class="fw-cal" aria-label="@Title" aria-busy="@(Loading ? "true" : null)">
+        <div class="fw-cal-toolbar">
+            <div class="fw-cal-nav">
+                <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="() => MoveAsync(-1)" aria-label="@($"Previous {StepName}")" Title="@($"Previous {StepName}")">‹</FluentButton>
+                <FluentButton Appearance="ButtonAppearance.Default" OnClick="GoTodayAsync">Today</FluentButton>
+                <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="() => MoveAsync(1)" aria-label="@($"Next {StepName}")" Title="@($"Next {StepName}")">›</FluentButton>
+            </div>
+            <h2 class="fw-cal-title" tabindex="-1" aria-live="polite" @ref="_titleRef">@RangeTitle</h2>
+            @if (_views.Count > 1)
+            {
+                <div class="fw-cal-views" role="group" aria-label="View">
+                    @foreach (var view in _views)
+                    {
+                        var v = view;
+                        <FluentButton Appearance="@(v == _view ? ButtonAppearance.Primary : ButtonAppearance.Subtle)" aria-pressed="@(v == _view ? "true" : "false")" OnClick="() => SetViewAsync(v)">@v</FluentButton>
+                    }
+                </div>
+            }
+            @if (ToolbarContent is not null)
+            {
+                <div class="fw-cal-extra">@ToolbarContent</div>
+            }
+        </div>
+
+        <div class="fw-cal-alarms" aria-live="assertive">
+            @foreach (var fired in _fired)
+            {
+                var n = fired;
+                <div class="fw-cal-alarm" style="@Color(n.Entry)">
+                    <span class="fw-cal-alarm-icon" aria-hidden="true">⏰</span>
+                    <div class="fw-cal-alarm-text">
+                        @if (ShowDetails)
+                        {
+                            <button type="button" class="fw-cal-link" @onclick="() => SelectAsync(n.Entry)">@n.Entry.Title</button>
+                        }
+                        else
+                        {
+                            <strong>@n.Entry.Title</strong>
+                        }
+                        <span class="muted">@AlarmMessage(n)</span>
+                    </div>
+                    <div class="fw-cal-alarm-actions">
+                        @if (SnoozeMinutes > 0)
+                        {
+                            <FluentButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Subtle" OnClick="() => Snooze(n)" aria-label="@($"Snooze {n.Entry.Title} for {SnoozeMinutes} minutes")">Snooze @SnoozeMinutes min</FluentButton>
+                        }
+                        <FluentButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Default" OnClick="() => Dismiss(n)" aria-label="@($"Dismiss alarm for {n.Entry.Title}")">Dismiss</FluentButton>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <p class="muted fw-cal-status" role="status">@(Loading ? LoadingText : !_visible.Any() && _view != CalendarView.Agenda ? EmptyText : null)</p>
+
+        <div class="fw-cal-layout @(_selected is null ? null : "has-details")">
+            <div class="fw-cal-main">
+                @switch (_view)
+                {
+                    case CalendarView.Month:
+                        <div class="fw-cal-month">
+                            <div class="fw-cal-weekdays" aria-hidden="true">
+                                @for (var i = 0; i < 7; i++)
+                                {
+                                    <span>@Culture.DateTimeFormat.GetAbbreviatedDayName((DayOfWeek)(((int)_firstDay + i) % 7))</span>
+                                }
+                            </div>
+                            @foreach (var week in _monthWeeks)
+                            {
+                                var w = week;
+                                <div class="fw-cal-week">
+                                    <div class="fw-cal-bg" aria-hidden="true">
+                                        @for (var d = 0; d < 7; d++)
+                                        {
+                                            var date = w.Start.AddDays(d);
+                                            <div class="fw-cal-cell @DayClasses(date) @(date.Month != _date.Month ? "outside" : null) @(Selectable ? "selectable" : null)" @attributes="DaySlotAttributes(date)"></div>
+                                        }
+                                    </div>
+                                    <div class="fw-cal-items">
+                                        @for (var d = 0; d < 7; d++)
+                                        {
+                                            var date = w.Start.AddDays(d);
+                                            <button type="button" class="fw-cal-date @DayClasses(date) @(date.Month != _date.Month ? "outside" : null)" style="@($"grid-column:{d + 1}")"
+                                                    aria-label="@DayLabel(date, w.Counts[d])" @onclick="() => OpenDayAsync(date)">@date.Day</button>
+                                        }
+                                        @foreach (var bar in w.Bars)
+                                        {
+                                            if (bar.Lane >= _maxLanes) continue;
+                                            var b = bar;
+                                            var span = CalendarMath.Span(b.Entry);
+                                            var timed = !b.Entry.AllDay && span.Days == 1;
+                                            <button type="button" class="fw-cal-chip @(timed ? "is-timed" : "is-bar") @EntryClasses(b.Entry) @(b.ContinuesBefore ? "cont-before" : null) @(b.ContinuesAfter ? "cont-after" : null)"
+                                                    style="@($"grid-column:{b.Column + 1} / span {b.Span};grid-row:{b.Lane + 2};{Color(b.Entry)}")" @onclick="() => SelectAsync(b.Entry)">
+                                                @if (timed)
+                                                {
+                                                    <span class="fw-cal-chip-time">@Time(span.Start)</span>
+                                                }
+                                                <span class="fw-cal-chip-title">@b.Entry.Title</span>
+                                                @AlarmGlyph(b.Entry)
+                                                <span class="fw-sr-only">, @Describe(b.Entry)</span>
+                                            </button>
+                                        }
+                                        @for (var d = 0; d < 7; d++)
+                                        {
+                                            if (w.Hidden[d] == 0) continue;
+                                            var date = w.Start.AddDays(d);
+                                            <button type="button" class="fw-cal-more" style="@($"grid-column:{d + 1};grid-row:{_maxLanes + 2}")"
+                                                    aria-label="@($"{w.Hidden[d]} more on {LongDate(date)}")" @onclick="() => OpenDayAsync(date)">+@w.Hidden[d] more</button>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        break;
+
+                    case CalendarView.Week:
+                    case CalendarView.Day:
+                        var hours = _lastHour - _firstHour;
+                        <div class="fw-cal-scroll">
+                            <div class="fw-cal-timegrid" style="@($"--fw-cal-days:{_days.Count};--fw-cal-hours:{hours};--fw-cal-hour-h:{HourPx}px")">
+                                <div class="fw-cal-head">
+                                    <span class="fw-cal-gutter" aria-hidden="true"></span>
+                                    @foreach (var day in _days)
+                                    {
+                                        var date = day;
+                                        if (_view == CalendarView.Week && _views.Contains(CalendarView.Day))
+                                        {
+                                            <button type="button" class="fw-cal-colhead @DayClasses(date)" aria-label="@DayLabel(date, null)" @onclick="() => OpenDayAsync(date)">
+                                                <span>@Culture.DateTimeFormat.GetAbbreviatedDayName(date.DayOfWeek)</span><strong>@date.Day</strong>
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <div class="fw-cal-colhead @DayClasses(date)" aria-hidden="true">
+                                                <span>@Culture.DateTimeFormat.GetAbbreviatedDayName(date.DayOfWeek)</span><strong>@date.Day</strong>
+                                            </div>
+                                        }
+                                    }
+                                </div>
+                                <div class="fw-cal-allday">
+                                    <span class="fw-cal-gutter">All day</span>
+                                    <div class="fw-cal-allday-lanes">
+                                        <div class="fw-cal-bg" aria-hidden="true">
+                                            @foreach (var day in _days)
+                                            {
+                                                <div class="fw-cal-cell @DayClasses(day) @(Selectable ? "selectable" : null)" @attributes="DaySlotAttributes(day)"></div>
+                                            }
+                                        </div>
+                                        <div class="fw-cal-items">
+                                            @foreach (var bar in _bars)
+                                            {
+                                                var b = bar;
+                                                <button type="button" class="fw-cal-chip is-bar @EntryClasses(b.Entry) @(b.ContinuesBefore ? "cont-before" : null) @(b.ContinuesAfter ? "cont-after" : null)"
+                                                        style="@($"grid-column:{b.Column + 1} / span {b.Span};grid-row:{b.Lane + 1};{Color(b.Entry)}")" @onclick="() => SelectAsync(b.Entry)">
+                                                    @if (b.ContinuesBefore) { <span class="fw-cal-cont" aria-hidden="true">‹</span> }
+                                                    <span class="fw-cal-chip-title">@b.Entry.Title</span>
+                                                    @AlarmGlyph(b.Entry)
+                                                    @if (b.ContinuesAfter) { <span class="fw-cal-cont" aria-hidden="true">›</span> }
+                                                    <span class="fw-sr-only">, @Describe(b.Entry)</span>
+                                                </button>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="fw-cal-body">
+                                    <div class="fw-cal-hours" aria-hidden="true">
+                                        @for (var h = _firstHour; h < _lastHour; h++)
+                                        {
+                                            <span style="@($"--fw-h:{h - _firstHour}")">@CalendarMath.HourLabel(h, Culture)</span>
+                                        }
+                                    </div>
+                                    @for (var i = 0; i < _days.Count; i++)
+                                    {
+                                        var date = _days[i];
+                                        <div class="fw-cal-col @DayClasses(date) @(Selectable ? "selectable" : null)" role="group" aria-label="@LongDate(date)" @attributes="TimeSlotAttributes(date)">
+                                            @foreach (var block in _blocks[i])
+                                            {
+                                                var bl = block;
+                                                var (top, length) = BlockPosition(bl);
+                                                var span = CalendarMath.Span(bl.Entry);
+                                                <button type="button" class="fw-cal-block @EntryClasses(bl.Entry) @(length < 45 ? "short" : null) @(bl.ContinuesBefore ? "cont-before" : null) @(bl.ContinuesAfter ? "cont-after" : null)"
+                                                        style="@($"--fw-top:{ChartMath.Num(top)};--fw-len:{ChartMath.Num(length)};--fw-col:{bl.Column};--fw-cols:{bl.Columns};{Color(bl.Entry)}")"
+                                                        @onclick="() => SelectAsync(bl.Entry)" @onclick:stopPropagation="true">
+                                                    <span class="fw-cal-block-title">@bl.Entry.Title @AlarmGlyph(bl.Entry)</span>
+                                                    <span class="fw-cal-block-time" aria-hidden="true">@TimeRange(span)</span>
+                                                    @if (!string.IsNullOrWhiteSpace(bl.Entry.Location) && length >= 60)
+                                                    {
+                                                        <span class="fw-cal-block-meta" aria-hidden="true">@bl.Entry.Location</span>
+                                                    }
+                                                    <span class="fw-sr-only">, @Describe(bl.Entry)</span>
+                                                </button>
+                                            }
+                                            @if (date == _today && NowOffset() is double now)
+                                            {
+                                                <div class="fw-cal-now" style="@($"--fw-top:{ChartMath.Num(now)}")" aria-hidden="true"></div>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                        break;
+
+                    default:
+                        if (_agenda.Count == 0)
+                        {
+                            <p class="muted fw-chart-empty">@(Loading ? LoadingText : EmptyText)</p>
+                        }
+                        else
+                        {
+                            <div class="fw-cal-agenda">
+                                @foreach (var (day, items) in _agenda)
+                                {
+                                    var headingId = $"{_id}-{day.DayNumber}";
+                                    <section class="@DayClasses(day)" aria-labelledby="@headingId">
+                                        <h3 id="@headingId">
+                                            @LongDate(day)
+                                            @if (day == _today)
+                                            {
+                                                <span class="fw-cal-today-tag">Today</span>
+                                            }
+                                        </h3>
+                                        <ul>
+                                            @foreach (var item in items)
+                                            {
+                                                var e = item;
+                                                var span = CalendarMath.Span(e);
+                                                <li>
+                                                    <button type="button" class="fw-cal-agenda-item @EntryClasses(e)" style="@Color(e)" @onclick="() => SelectAsync(e)">
+                                                        <span class="fw-cal-agenda-time">@AgendaTime(e, day)</span>
+                                                        <span class="fw-cal-agenda-title">@e.Title @AlarmGlyph(e)</span>
+                                                        <span class="fw-cal-agenda-length muted">@(e.AllDay ? CalendarMath.Days(span.Days) : CalendarMath.Duration(span.Length))</span>
+                                                        @if (!string.IsNullOrWhiteSpace(e.Location))
+                                                        {
+                                                            <span class="fw-cal-agenda-meta muted">@e.Location</span>
+                                                        }
+                                                        <span class="fw-sr-only">, @Describe(e)</span>
+                                                    </button>
+                                                </li>
+                                            }
+                                        </ul>
+                                    </section>
+                                }
+                            </div>
+                        }
+                        break;
+                }
+            </div>
+
+            @if (_selected is { } selected)
+            {
+                var detailsId = $"{_id}-details";
+                var span = CalendarMath.Span(selected);
+                <aside class="fw-cal-details" style="@Color(selected)" aria-labelledby="@detailsId">
+                    <div class="fw-cal-details-head">
+                        <h3 id="@detailsId" tabindex="-1" @ref="_detailsRef">@selected.Title</h3>
+                        <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="CloseDetails" aria-label="Close details" Title="Close details">✕</FluentButton>
+                    </div>
+                    <dl>
+                        <dt>When</dt>
+                        <dd>@CalendarMath.When(selected, Culture)</dd>
+                        @if (!string.IsNullOrWhiteSpace(selected.Location))
+                        {
+                            <dt>Where</dt>
+                            <dd>@selected.Location</dd>
+                        }
+                        @if (Alarms(selected).Count > 0)
+                        {
+                            <dt>Alarms</dt>
+                            <dd>
+                                <ul class="fw-cal-alarm-list">
+                                    @foreach (var alarm in Alarms(selected).OrderBy(a => a.At))
+                                    {
+                                        <li class="@(alarm.At <= _now ? "passed" : null)">@AlarmTime(alarm, span)@(alarm.Label is { Length: > 0 } label ? $" · {label}" : null)@(alarm.At <= _now ? " (passed)" : null)</li>
+                                    }
+                                </ul>
+                            </dd>
+                        }
+                    </dl>
+                    @if (!string.IsNullOrWhiteSpace(selected.Description))
+                    {
+                        <p class="fw-cal-details-text">@selected.Description</p>
+                    }
+                    @if (DetailsActions is not null)
+                    {
+                        <div class="fw-cal-details-actions">@DetailsActions(selected)</div>
+                    }
+                </aside>
+            }
+        </div>
+    </section>
+</GlassCard>

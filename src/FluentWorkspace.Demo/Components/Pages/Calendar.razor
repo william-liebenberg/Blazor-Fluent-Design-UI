@@ -1,137 +1,313 @@
 @page "/calendar"
 @using System.ComponentModel.DataAnnotations
+@using System.Globalization
 @inject WorkspaceState State
 <PageTitle>Calendar · @State.Settings.WorkspaceName</PageTitle>
-<PageHeader Eyebrow="WORKSPACE" Title="Calendar" Description="@($"Week of {WeekStart:d MMM} – {WeekStart.AddDays(6):d MMM yyyy}. Sample events; changes reset when you reload.")">
+<PageHeader Eyebrow="WORKSPACE" Title="Calendar" Description="Meetings, overnight changes, multi-day events, time off and alarms. Sample data; changes reset when you reload.">
     <Actions>
-        <div class="button-row">
-            <FluentButton Appearance="ButtonAppearance.Default" OnClick="@(() => weekOffset--)" aria-label="Previous week">‹ Previous</FluentButton>
-            <FluentButton Appearance="ButtonAppearance.Default" OnClick="@(() => weekOffset = 0)" Disabled="@(weekOffset == 0)">This week</FluentButton>
-            <FluentButton Appearance="ButtonAppearance.Default" OnClick="@(() => weekOffset++)" aria-label="Next week">Next ›</FluentButton>
-            <FluentButton Appearance="ButtonAppearance.Primary" OnClick="ToggleForm">@(showForm ? "Close form" : "＋ New event")</FluentButton>
-        </div>
+        <FluentButton Appearance="ButtonAppearance.Primary" OnClick="() => OpenForm(null)">＋ New event</FluentButton>
     </Actions>
 </PageHeader>
 <div class="page-stack">
     <div class="metrics">
-        <MetricCard Title="Meetings" Value="@WeekEvents.Count().ToString()" Description="Scheduled this week" />
-        <MetricCard Title="Meeting time" Value="@MeetingHours" Description="Hours booked this week" />
-        <MetricCard Title="Tasks due" Value="@WeekTasks.Count(t => !t.Done).ToString()" Description="Open tasks due this week" />
+        <MetricCard Title="Meetings" Value="@WeekMeetings.Count().ToString(CultureInfo.CurrentCulture)" Description="@($"Timed events in the week of {WeekStart:d MMM}")" />
+        <MetricCard Title="Meeting time" Value="@($"{WeekMeetings.Sum(e => (e.End - e.Start).TotalHours):0.#} h")" Description="Booked in the same week" />
+        <MetricCard Title="Next alarm" Value="@(NextAlarm is { } next ? next.Alarm!.Value.ToString("t", CultureInfo.CurrentCulture) : "None")" Description="@(NextAlarm is { } n ? $"{n.Title} · {State.DueLabel(DateOnly.FromDateTime(n.Alarm!.Value))}" : "No upcoming alarms")" />
     </div>
 
     <StatusMessage Value="status" OnDismiss="@(() => status = null)" />
 
     @if (showForm)
     {
-        <GlassCard Title="New event">
-            <EditForm Model="draft" OnValidSubmit="CreateEvent" novalidate>
+        <GlassCard Title="@(draft.EditingId is null ? "New event" : "Edit event")">
+            <EditForm Model="draft" OnValidSubmit="Save" novalidate>
                 <DataAnnotationsValidator />
                 <div class="form-grid">
                     <div class="span-all">
                         <FluentTextInput @bind-Value="draft.Title" Label="Title" Required="true" MaxLength="80" />
+                        <ValidationMessage For="() => draft.Title" />
+                    </div>
+                    <div class="span-all">
+                        <FluentSwitch @bind-Value="draft.AllDay" Label="All day" />
                     </div>
                     <div>
-                        <FluentDatePicker TValue="DateTime?" Label="Date" @bind-Value="draft.Date" />
+                        <FluentDatePicker TValue="DateTime?" Label="Starts on" @bind-Value="draft.StartDate" />
+                        <ValidationMessage For="() => draft.StartDate" />
                     </div>
+                    @if (!draft.AllDay)
+                    {
+                        <div>
+                            <FluentTimePicker TValue="DateTime?" Label="Start time" @bind-Value="draft.StartTime" />
+                            <ValidationMessage For="() => draft.StartTime" />
+                        </div>
+                    }
                     <div>
-                        <FluentTimePicker TValue="DateTime?" Label="Starts" @bind-Value="draft.Start" />
+                        <FluentDatePicker TValue="DateTime?" Label="Ends on" @bind-Value="draft.EndDate" />
+                        <ValidationMessage For="() => draft.EndDate" />
                     </div>
-                    <div>
-                        <FluentTimePicker TValue="DateTime?" Label="Ends" @bind-Value="draft.End" />
-                    </div>
+                    @if (!draft.AllDay)
+                    {
+                        <div>
+                            <FluentTimePicker TValue="DateTime?" Label="End time" @bind-Value="draft.EndTime" />
+                            <ValidationMessage For="() => draft.EndTime" />
+                        </div>
+                    }
                     <FluentTextInput @bind-Value="draft.Location" Label="Location" Placeholder="Teams, room or address" MaxLength="60" />
+                    <FluentSelect TOption="string" TValue="string" Label="Category" Items="Categories" @bind-Value="draft.Category" />
+                    <FluentSelect TOption="string" TValue="string" Label="Alarm" Items="AlarmChoices" @bind-Value="draft.Alarm" />
+                    @if (draft.Alarm == CustomAlarm)
+                    {
+                        <div>
+                            <FluentDatePicker TValue="DateTime?" Label="Alarm date" @bind-Value="draft.AlarmDate" />
+                            <ValidationMessage For="() => draft.AlarmDate" />
+                        </div>
+                        <div>
+                            <FluentTimePicker TValue="DateTime?" Label="Alarm time" @bind-Value="draft.AlarmTime" />
+                            <ValidationMessage For="() => draft.AlarmTime" />
+                        </div>
+                    }
+                    <div class="span-all">
+                        <FluentTextArea @bind-Value="draft.Notes" Label="Notes" MaxLength="400" Resize="TextAreaResize.Vertical" />
+                    </div>
                 </div>
                 <div class="form-actions">
-                    <FluentButton Appearance="ButtonAppearance.Default" OnClick="ToggleForm">Cancel</FluentButton>
-                    <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary">Add event</FluentButton>
+                    <FluentButton Appearance="ButtonAppearance.Default" OnClick="CloseForm">Cancel</FluentButton>
+                    <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary">@(draft.EditingId is null ? "Add event" : "Save changes")</FluentButton>
                 </div>
             </EditForm>
         </GlassCard>
     }
 
-    <div class="calendar-week">
-        @foreach (var day in Days)
-        {
-            var events = WeekEvents.Where(e => e.Date == day).OrderBy(e => e.Start).ToList();
-            var tasks = WeekTasks.Where(t => t.Due == day).OrderBy(t => t.Done).ToList();
-            <GlassCard Title="@day.ToString("dddd d MMM")" Class="@(day == State.Today ? "today" : null)">
-                <HeaderActions>@if (day == State.Today) { <FluentBadge Appearance="BadgeAppearance.Filled" Color="BadgeColor.Brand" Content="Today" /> }</HeaderActions>
-                <ChildContent>
-                    @if (events.Count == 0 && tasks.Count == 0)
-                    {
-                        <p class="muted">Nothing scheduled.</p>
-                    }
-                    @foreach (var item in events)
-                    {
-                        <div class="agenda-item">
-                            <span class="agenda-time">@item.Start.ToString("HH:mm")–@item.End.ToString("HH:mm")</span>
-                            <div class="wrap-text"><strong>@item.Title</strong><div class="muted">@item.Location</div></div>
-                        </div>
-                    }
-                    @foreach (var task in tasks)
-                    {
-                        <div class="agenda-item">
-                            <span class="agenda-time">@(task.Done ? "✓ Done" : "☐ Due")</span>
-                            <div class="wrap-text"><span class="@(task.Done ? "done" : "")">@task.Name</span><div class="muted">@task.Project · @task.Assignee</div></div>
-                        </div>
-                    }
-                </ChildContent>
-            </GlassCard>
-        }
-    </div>
+    <WorkspaceCalendar Title="Team calendar" Entries="entries" @bind-View="view" @bind-Date="date" FirstDayOfWeek="FirstDay"
+                       OnSlotSelected="SlotSelected" OnAlarm="AlarmFired" OnEntrySelected="@(_ => confirmDelete = null)">
+        <DetailsActions>
+            @if (context.Id.StartsWith(TaskPrefix, StringComparison.Ordinal))
+            {
+                <FluentButton Appearance="ButtonAppearance.Primary" OnClick="() => CompleteTask(context)">Mark task done</FluentButton>
+            }
+            else if (confirmDelete == context.Id)
+            {
+                <span class="muted" role="alert">Delete “@context.Title”?</span>
+                <FluentButton Appearance="ButtonAppearance.Primary" OnClick="() => Delete(context)">Delete</FluentButton>
+                <FluentButton Appearance="ButtonAppearance.Default" OnClick="() => confirmDelete = null">Keep</FluentButton>
+            }
+            else
+            {
+                <FluentButton Appearance="ButtonAppearance.Default" OnClick="() => OpenForm(context.Id)">Edit</FluentButton>
+                <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="() => confirmDelete = context.Id">Delete…</FluentButton>
+            }
+        </DetailsActions>
+    </WorkspaceCalendar>
 </div>
 @code {
-    private int weekOffset;
+    private const string TaskPrefix = "task:";
+    private const string NoAlarm = "No alarm";
+    private const string CustomAlarm = "At a specific time";
+    private static readonly Dictionary<string, TimeSpan> AlarmLeads = new()
+    {
+        ["At start"] = TimeSpan.Zero,
+        ["5 minutes before"] = TimeSpan.FromMinutes(5),
+        ["15 minutes before"] = TimeSpan.FromMinutes(15),
+        ["1 hour before"] = TimeSpan.FromHours(1),
+        ["1 day before"] = TimeSpan.FromDays(1)
+    };
+    private static readonly string[] AlarmChoices = [NoAlarm, .. AlarmLeads.Keys, CustomAlarm];
+    private static readonly Dictionary<string, EventCategory> CategoryNames = new()
+    {
+        ["Meeting"] = EventCategory.Meeting,
+        ["Review"] = EventCategory.Review,
+        ["Operations"] = EventCategory.Operations,
+        ["Deadline"] = EventCategory.Deadline,
+        ["Out of office"] = EventCategory.OutOfOffice,
+        ["Planning"] = EventCategory.Planning
+    };
+    private static readonly string[] Categories = [.. CategoryNames.Keys];
+
+    private IReadOnlyList<CalendarEntry> entries = [];
+    private CalendarView view = CalendarView.Week;
+    private DateOnly? date;
     private bool showForm;
+    private string? confirmDelete;
     private EventDraft draft = new();
     private PageStatus? status;
+
+    private DayOfWeek FirstDay => Enum.TryParse<DayOfWeek>(State.Settings.WeekStartsOn, out var parsed) ? parsed : DayOfWeek.Monday;
 
     private DateOnly WeekStart
     {
         get
         {
-            var first = Enum.TryParse<DayOfWeek>(State.Settings.WeekStartsOn, out var parsed) ? parsed : DayOfWeek.Monday;
-            var diff = ((int)State.Today.DayOfWeek - (int)first + 7) % 7;
-            return State.Today.AddDays(-diff + weekOffset * 7);
+            var anchor = date ?? State.Today;
+            return anchor.AddDays(-(((int)anchor.DayOfWeek - (int)FirstDay + 7) % 7));
         }
     }
 
-    private IEnumerable<DateOnly> Days => Enumerable.Range(0, 7).Select(WeekStart.AddDays);
-    private IEnumerable<CalendarEvent> WeekEvents => State.Events.Where(e => e.Date >= WeekStart && e.Date <= WeekStart.AddDays(6));
-    private IEnumerable<WorkItem> WeekTasks => State.Tasks.Where(t => t.Due >= WeekStart && t.Due <= WeekStart.AddDays(6));
-    private string MeetingHours => WeekEvents.Sum(e => (e.End - e.Start).TotalHours).ToString("0.#");
-
-    private void ToggleForm()
+    private IEnumerable<CalendarEvent> WeekMeetings
     {
-        showForm = !showForm;
-        if (!showForm) return;
-        var date = State.Today.ToDateTime(TimeOnly.MinValue);
-        draft = new() { Date = date, Start = date.AddHours(10), End = date.AddHours(10.5), Location = "Teams" };
+        get
+        {
+            var start = WeekStart.ToDateTime(TimeOnly.MinValue);
+            var end = start.AddDays(7);
+            return State.Events.Where(e => !e.AllDay && e.End > e.Start && e.End - e.Start < TimeSpan.FromDays(1) && e.Start >= start && e.Start < end);
+        }
     }
 
-    private void CreateEvent()
+    private CalendarEvent? NextAlarm => State.Events.Where(e => e.Alarm > DateTime.Now).MinBy(e => e.Alarm);
+
+    protected override void OnInitialized() => Rebuild();
+
+    private void Rebuild()
     {
-        var date = DateOnly.FromDateTime(draft.Date!.Value);
-        var item = new CalendarEvent(draft.Title.Trim(), date, TimeOnly.FromDateTime(draft.Start!.Value), TimeOnly.FromDateTime(draft.End!.Value), string.IsNullOrWhiteSpace(draft.Location) ? "No location" : draft.Location.Trim());
-        State.Events.Add(item);
-        weekOffset = (int)Math.Floor((date.DayNumber - WeekStart.AddDays(-weekOffset * 7).DayNumber) / 7d);
-        status = PageStatus.Success("Event added", $"“{item.Title}” on {date:dddd d MMM} at {item.Start:HH:mm}.");
+        var events = State.Events.Select(e => new CalendarEntry(e.Id, e.Title, e.Start, e.End)
+        {
+            AllDay = e.AllDay,
+            Location = e.Location,
+            Description = e.Notes,
+            Color = (int)e.Category,
+            Alarms = e.Alarm is { } at ? [new CalendarAlarm(at)] : []
+        });
+        var tasks = State.Tasks.Select((task, index) => (task, index)).Where(x => !x.task.Done).Select(x =>
+            CalendarEntry.ForDays($"{TaskPrefix}{x.index}", $"Due: {x.task.Name}", x.task.Due, x.task.Due) with
+            {
+                Color = (int)EventCategory.Deadline,
+                Location = x.task.Project,
+                Description = $"{x.task.Priority} priority task assigned to {x.task.Assignee}."
+            });
+        entries = [.. events, .. tasks];
+    }
+
+    private void OpenForm(string? id)
+    {
+        status = null;
+        confirmDelete = null;
+        if (id is not null && State.Events.FirstOrDefault(e => e.Id == id) is { } existing)
+        {
+            var lead = existing.Alarm is { } at ? existing.Start - at : (TimeSpan?)null;
+            var preset = lead is { } l ? AlarmLeads.FirstOrDefault(p => p.Value == l).Key : null;
+            draft = new()
+            {
+                EditingId = existing.Id,
+                Title = existing.Title,
+                AllDay = existing.AllDay,
+                StartDate = existing.Start.Date,
+                StartTime = existing.Start,
+                EndDate = existing.End.Date,
+                EndTime = existing.End,
+                Location = existing.Location,
+                Notes = existing.Notes,
+                Category = CategoryNames.First(c => c.Value == existing.Category).Key,
+                Alarm = existing.Alarm is null ? NoAlarm : preset ?? CustomAlarm,
+                AlarmDate = existing.Alarm?.Date,
+                AlarmTime = existing.Alarm
+            };
+        }
+        else
+        {
+            var start = (date ?? State.Today).ToDateTime(new TimeOnly(10, 0));
+            draft = new() { StartDate = start.Date, StartTime = start, EndDate = start.Date, EndTime = start.AddMinutes(30), Location = "Teams" };
+        }
+        showForm = true;
+    }
+
+    private void SlotSelected(CalendarSlot slot)
+    {
+        status = null;
+        confirmDelete = null;
+        draft = new()
+        {
+            AllDay = slot.AllDay,
+            StartDate = slot.Start.Date,
+            StartTime = slot.AllDay ? slot.Start.AddHours(9) : slot.Start,
+            EndDate = slot.End.Date,
+            EndTime = slot.AllDay ? slot.Start.AddHours(9.5) : slot.End,
+            Location = "Teams"
+        };
+        showForm = true;
+    }
+
+    private void CloseForm() => showForm = false;
+
+    private void Save()
+    {
+        var item = draft.ToEvent(draft.EditingId ?? $"event-{Guid.NewGuid():N}");
+        var index = State.Events.FindIndex(e => e.Id == draft.EditingId);
+        if (index >= 0) State.Events[index] = item;
+        else State.Events.Add(item);
+
+        date = DateOnly.FromDateTime(item.Start);
+        var when = item.AllDay ? $"{item.Start:dddd d MMM}, all day" : $"{item.Start:dddd d MMM} at {item.Start.ToString("t", CultureInfo.CurrentCulture)}";
+        status = PageStatus.Success(index >= 0 ? "Event updated" : "Event added", $"“{item.Title}” · {when}{(item.Alarm is { } at ? $" · alarm {at.ToString("g", CultureInfo.CurrentCulture)}" : "")}.");
         showForm = false;
+        Rebuild();
         State.NotifyChanged();
     }
 
+    private void Delete(CalendarEntry entry)
+    {
+        State.Events.RemoveAll(e => e.Id == entry.Id);
+        confirmDelete = null;
+        status = PageStatus.Success("Event deleted", $"“{entry.Title}” was removed.");
+        Rebuild();
+        State.NotifyChanged();
+    }
+
+    private void CompleteTask(CalendarEntry entry)
+    {
+        if (int.TryParse(entry.Id.AsSpan(TaskPrefix.Length), out var index) && index >= 0 && index < State.Tasks.Count)
+        {
+            var task = State.Tasks[index];
+            task.Done = true;
+            status = PageStatus.Success("Task completed", $"“{task.Name}” is done.");
+            Rebuild();
+            State.NotifyChanged();
+        }
+    }
+
+    // Alarms are shown inside the calendar; the page only refreshes the "Next alarm" metric.
+    private void AlarmFired(CalendarAlarmNotification notification) { }
+
     private sealed class EventDraft : IValidatableObject
     {
+        public string? EditingId { get; init; }
         [Required(ErrorMessage = "Enter a title."), StringLength(80)] public string Title { get; set; } = "";
-        [Required(ErrorMessage = "Choose a date.")] public DateTime? Date { get; set; }
-        [Required(ErrorMessage = "Choose a start time.")] public DateTime? Start { get; set; }
-        [Required(ErrorMessage = "Choose an end time.")] public DateTime? End { get; set; }
+        public bool AllDay { get; set; }
+        [Required(ErrorMessage = "Choose a start date.")] public DateTime? StartDate { get; set; }
+        public DateTime? StartTime { get; set; }
+        [Required(ErrorMessage = "Choose an end date.")] public DateTime? EndDate { get; set; }
+        public DateTime? EndTime { get; set; }
         [StringLength(60)] public string? Location { get; set; }
+        [StringLength(400)] public string? Notes { get; set; }
+        public string Category { get; set; } = "Meeting";
+        public string Alarm { get; set; } = NoAlarm;
+        public DateTime? AlarmDate { get; set; }
+        public DateTime? AlarmTime { get; set; }
+
+        private DateTime Start => AllDay ? StartDate!.Value.Date : StartDate!.Value.Date + StartTime!.Value.TimeOfDay;
+        private DateTime End => AllDay ? EndDate!.Value.Date : EndDate!.Value.Date + EndTime!.Value.TimeOfDay;
+
+        public CalendarEvent ToEvent(string id)
+        {
+            DateTime? alarm = Alarm == CustomAlarm ? AlarmDate!.Value.Date + AlarmTime!.Value.TimeOfDay
+                : AlarmLeads.TryGetValue(Alarm, out var lead) ? Start - lead
+                : null;
+            return new CalendarEvent(id, Title.Trim(), Start, End, string.IsNullOrWhiteSpace(Location) ? "No location" : Location.Trim())
+            {
+                AllDay = AllDay,
+                Notes = string.IsNullOrWhiteSpace(Notes) ? null : Notes.Trim(),
+                Category = CategoryNames.GetValueOrDefault(Category, EventCategory.Meeting),
+                Alarm = alarm
+            };
+        }
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             if (string.IsNullOrWhiteSpace(Title)) yield return new("Enter a title.", [nameof(Title)]);
-            if (Start is { } start && End is { } end && TimeOnly.FromDateTime(end) <= TimeOnly.FromDateTime(start)) yield return new("The event must end after it starts.", [nameof(End)]);
+            if (!AllDay && StartTime is null) yield return new("Choose a start time.", [nameof(StartTime)]);
+            if (!AllDay && EndTime is null) yield return new("Choose an end time.", [nameof(EndTime)]);
+            if (StartDate is not null && EndDate is not null && (AllDay || (StartTime is not null && EndTime is not null)) && End < Start)
+                yield return new("The event can't end before it starts.", [AllDay ? nameof(EndDate) : nameof(EndTime)]);
+            if (Alarm == CustomAlarm && AlarmDate is null) yield return new("Choose the alarm date.", [nameof(AlarmDate)]);
+            if (Alarm == CustomAlarm && AlarmTime is null) yield return new("Choose the alarm time.", [nameof(AlarmTime)]);
         }
     }
 }

@@ -1,68 +1,121 @@
 @page "/insights"
 @inject WorkspaceState State
 <PageTitle>Insights · @State.Settings.WorkspaceName</PageTitle>
-<PageHeader Eyebrow="WORKSPACE" Title="Insights" Description="Delivery trends across projects and people. Task figures update live; weekly activity is sample data." />
+<PageHeader Eyebrow="WORKSPACE" Title="Insights" Description="Delivery trends across projects and people. Task and project figures update live; contribution history and earlier trend points are sample data." />
 <div class="page-stack">
-    <div class="metrics">
-        <MetricCard Title="Completion rate" Value="@($"{State.Completion}%")" Description="@($"{State.Tasks.Count(t => t.Done)} of {State.Tasks.Count} tasks done")" />
-        <MetricCard Title="Overdue" Value="@State.Overdue.ToString()" Description="Open tasks past their due date" />
-        <MetricCard Title="Busiest assignee" Value="@(Busiest?.Name ?? "—")" Description="@(Busiest is null ? "No open work" : $"{State.OpenTasksFor(Busiest)} open tasks")" />
-    </div>
+	<div class="metrics">
+		<MetricCard Title="Completion rate" Value="@($"{State.Completion}%")" Description="@($"{State.Tasks.Count(t => t.Done)} of {State.Tasks.Count} tasks done · 8-week trend")">
+			<Sparkline Values="@([.. CompletionHistory, State.Completion])" Label="Completion rate over 8 weeks (first 7 weeks are sample data)" ValueFormat="0'%'" />
+		</MetricCard>
+		<MetricCard Title="Overdue" Value="@State.Overdue.ToString()" Description="Open tasks past their due date · 8-week trend">
+			<Sparkline Values="@([.. OverdueHistory, State.Overdue])" Label="Overdue tasks over 8 weeks (first 7 weeks are sample data)" />
+		</MetricCard>
+		<MetricCard Title="Contributions this week" Value="@ThisWeek.ToString("N0")" Description="Sample data · 12-week trend">
+			<Sparkline Values="WeeklyTotals" Label="Weekly contributions over 12 weeks (sample data)" />
+		</MetricCard>
+	</div>
 
-    <div class="dashboard-grid">
-        <div class="wide"><ActivityChart /></div>
-        <BarChartCard Title="Open tasks by assignee" Description="Live from the task list" Points="@(State.Team.Select(m => new ChartPoint(m.Name.Split(' ')[0], State.OpenTasksFor(m))).ToArray())" />
-        <GlassCard Title="Task completion by project">
-            @if (ProjectRows.All(r => r.Total == 0))
-            {
-                <p class="muted">No tasks yet.</p>
-            }
-            else
-            {
-                @foreach (var row in ProjectRows.Where(r => r.Total > 0))
-                {
-                    <div class="project-row">
-                        <div class="section-heading"><span>@row.Name</span><span class="muted">@row.Done of @row.Total · @row.Percent%</span></div>
-                        <FluentProgressBar Value="@row.Percent" Max="100" aria-label="@($"{row.Name} task completion")" />
-                    </div>
-                }
-            }
-        </GlassCard>
-        <div class="wide">
-            <GlassCard Title="Project summary">
-                <HeaderActions><span class="muted">Values behind the charts above</span></HeaderActions>
-                <ChildContent>
-                    <div class="table-scroll">
-                        <FluentDataGrid Items="ProjectRows.AsQueryable()" TGridItem="ProjectRow" GridTemplateColumns="minmax(180px, 2fr) repeat(5, minmax(100px, 1fr))">
-                            <ChildContent>
-                                <PropertyColumn Property="r => r.Name" Title="Project" Sortable="true" />
-                                <PropertyColumn Property="r => r.Status" Title="Status" Sortable="true" />
-                                <PropertyColumn Property="r => r.Progress" Title="Delivery %" Sortable="true" Align="DataGridCellAlignment.End" />
-                                <PropertyColumn Property="r => r.Open" Title="Open" Sortable="true" Align="DataGridCellAlignment.End" />
-                                <PropertyColumn Property="r => r.Overdue" Title="Overdue" Sortable="true" Align="DataGridCellAlignment.End" />
-                                <PropertyColumn Property="r => r.Done" Title="Done" Sortable="true" Align="DataGridCellAlignment.End" />
-                            </ChildContent>
-                            <EmptyContent><p class="muted">No projects yet.</p></EmptyContent>
-                        </FluentDataGrid>
-                    </div>
-                </ChildContent>
-            </GlassCard>
-        </div>
-    </div>
+	<div class="dashboard-grid">
+		<div class="wide">
+			<CalendarHeatmapCard Title="Contributions" Description="Last 26 weeks · sample data" Days="Contributions" EndDate="State.Today" Weeks="26" FirstDayOfWeek="FirstDay" Unit="contributions" />
+		</div>
+		<ActivityChart />
+		<DonutChartCard Title="Tasks by status" Description="Live from the task list" TotalLabel="tasks" EmptyText="No tasks yet."
+						Segments="@([new("Completed", State.Tasks.Count(t => t.Done)), new("Open", State.Open - State.Overdue), new("Overdue", State.Overdue)])" />
+		<RadarChartCard Title="Project balance" Description="Delivery vs task completion" Axes="@(ProjectRows.Select(r => r.Name).ToArray())" Max="100" ValueFormat="0'%'"
+						Series="@([new("Delivery", ProjectRows.Select(r => (double)r.Progress).ToArray()), new("Tasks done", ProjectRows.Select(r => (double)r.Percent).ToArray())])"
+						EmptyText="Add at least three projects to compare them." />
+		<TimelineCard Title="Milestones" Description="Project due dates" Items="Milestones" EmptyText="No projects yet." />
+		<BarChartCard Title="Open tasks by assignee" Description="Live from the task list" Points="@(State.Team.Select(m => new ChartPoint(m.Name.Split(' ')[0], State.OpenTasksFor(m))).ToArray())" />
+		<GlassCard Title="Task completion by project">
+			@if (ProjectRows.All(r => r.Total == 0))
+			{
+				<p class="muted">No tasks yet.</p>
+			}
+			else
+			{
+				@foreach (var row in ProjectRows.Where(r => r.Total > 0))
+				{
+					<div class="project-row">
+						<div class="section-heading"><span>@row.Name</span><span class="muted">@row.Done of @row.Total · @row.Percent%</span></div>
+						<FluentProgressBar Value="@row.Percent" Max="100" aria-label="@($"{row.Name} task completion")" />
+					</div>
+				}
+			}
+		</GlassCard>
+		<div class="wide">
+			<GlassCard Title="Project summary">
+				<HeaderActions><span class="muted">Values behind the charts above</span></HeaderActions>
+				<ChildContent>
+					<div class="table-scroll">
+						<FluentDataGrid Items="ProjectRows.AsQueryable()" TGridItem="ProjectRow" GridTemplateColumns="minmax(180px, 2fr) repeat(5, minmax(100px, 1fr))">
+							<ChildContent>
+								<PropertyColumn Property="r => r.Name" Title="Project" Sortable="true" />
+								<PropertyColumn Property="r => r.Status" Title="Status" Sortable="true" />
+								<PropertyColumn Property="r => r.Progress" Title="Delivery %" Sortable="true" Align="DataGridCellAlignment.End" />
+								<PropertyColumn Property="r => r.Open" Title="Open" Sortable="true" Align="DataGridCellAlignment.End" />
+								<PropertyColumn Property="r => r.Overdue" Title="Overdue" Sortable="true" Align="DataGridCellAlignment.End" />
+								<PropertyColumn Property="r => r.Done" Title="Done" Sortable="true" Align="DataGridCellAlignment.End" />
+							</ChildContent>
+							<EmptyContent><p class="muted">No projects yet.</p></EmptyContent>
+						</FluentDataGrid>
+					</div>
+				</ChildContent>
+			</GlassCard>
+		</div>
+	</div>
 </div>
 @code {
-    private TeamMember? Busiest => State.Team.Where(m => State.OpenTasksFor(m) > 0).OrderByDescending(State.OpenTasksFor).FirstOrDefault();
+	// Sample history for the trend lines; the final point of each completion/overdue trend is the live value.
+	private static readonly double[] CompletionHistory = [8, 11, 10, 14, 15, 19, 18];
+	private static readonly double[] OverdueHistory = [3, 4, 2, 3, 1, 2, 2];
 
-    private List<ProjectRow> ProjectRows => State.Projects.Select(p =>
-    {
-        var tasks = State.Tasks.Where(t => t.Project == p.Name).ToList();
-        var done = tasks.Count(t => t.Done);
-        return new ProjectRow(p.Name, p.Status switch { ProjectStatus.OnTrack => "On track", ProjectStatus.AtRisk => "At risk", ProjectStatus.Blocked => "Blocked", _ => "Completed" },
-            p.Progress, tasks.Count - done, tasks.Count(t => !t.Done && t.Due < State.Today), done, tasks.Count);
-    }).ToList();
+	private HeatmapDay[] Contributions = [];
 
-    private sealed record ProjectRow(string Name, string Status, int Progress, int Open, int Overdue, int Done, int Total)
-    {
-        public int Percent => Total == 0 ? 0 : (int)Math.Round(100d * Done / Total);
-    }
+	private DayOfWeek FirstDay => Enum.TryParse<DayOfWeek>(State.Settings.WeekStartsOn, out var day) ? day : DayOfWeek.Monday;
+	private DateOnly WeekStart => State.Today.AddDays(-(((int)State.Today.DayOfWeek - (int)FirstDay + 7) % 7));
+	private double ThisWeek => Contributions.Where(d => d.Date >= WeekStart).Sum(d => d.Value);
+	private double[] WeeklyTotals => Enumerable.Range(0, 12).Select(w => WeekStart.AddDays(-7 * (11 - w)))
+		.Select(start => Contributions.Where(d => d.Date >= start && d.Date < start.AddDays(7)).Sum(d => d.Value)).ToArray();
+
+	protected override void OnInitialized()
+	{
+		// Deterministic sample contributions: busier mid-week, quieter weekends, with a ramp towards today.
+		var random = new Random(26);
+		Contributions = Enumerable.Range(0, 26 * 7).Select(offset =>
+		{
+			var date = State.Today.AddDays(-offset);
+			var weekend = date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+			var ramp = 1 + (26 * 7 - offset) / 120.0;
+			var value = random.NextDouble() < (weekend ? 0.65 : 0.12) ? 0 : Math.Round(random.Next(1, weekend ? 4 : 9) * ramp);
+			return new HeatmapDay(date, value);
+		}).ToArray();
+	}
+
+	private TimelineItem[] Milestones
+	{
+		get
+		{
+			var ordered = State.Projects.OrderBy(p => p.Due).ToList();
+			var current = ordered.FirstOrDefault(p => p.Status is ProjectStatus.OnTrack && p.Progress < 100);
+			return ordered.Select(p => new TimelineItem(p.Name, $"Due {p.Due:d MMM}", $"{p.Owner} · {p.Progress}% delivered",
+				p.Status == ProjectStatus.Completed || p.Progress >= 100 ? TimelineItemState.Completed
+				: p.Status is ProjectStatus.Blocked or ProjectStatus.AtRisk ? TimelineItemState.Attention
+				: p == current ? TimelineItemState.Current
+				: TimelineItemState.Upcoming)).ToArray();
+		}
+	}
+
+	private List<ProjectRow> ProjectRows => State.Projects.Select(p =>
+	{
+		var tasks = State.Tasks.Where(t => t.Project == p.Name).ToList();
+		var done = tasks.Count(t => t.Done);
+		return new ProjectRow(p.Name, p.Status switch { ProjectStatus.OnTrack => "On track", ProjectStatus.AtRisk => "At risk", ProjectStatus.Blocked => "Blocked", _ => "Completed" },
+			p.Progress, tasks.Count - done, tasks.Count(t => !t.Done && t.Due < State.Today), done, tasks.Count);
+	}).ToList();
+
+	private sealed record ProjectRow(string Name, string Status, int Progress, int Open, int Overdue, int Done, int Total)
+	{
+		public int Percent => Total == 0 ? 0 : (int)Math.Round(100d * Done / Total);
+	}
 }

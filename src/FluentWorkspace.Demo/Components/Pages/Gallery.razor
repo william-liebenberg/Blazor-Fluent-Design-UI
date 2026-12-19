@@ -3,4 +3,75 @@
 <PageHeader Title="Component gallery" Eyebrow="DESIGN SYSTEM" Description="Reusable building blocks with sample data." />
 <div class="metrics"><MetricCard Title="Revenue" Value="$42k" Description="Sample metric"/><MetricCard Title="Availability" Value="99.9%"/><MetricCard Title="Tasks" Value="12"><FluentBadge Appearance="BadgeAppearance.Filled" Color="BadgeColor.Brand" Content="Active" /></MetricCard></div>
 <div class="dashboard-grid"><GlassCard Title="Surface"><HeaderActions><FluentButton Appearance="ButtonAppearance.Primary" OnClick="@(() => count++)">Click</FluentButton></HeaderActions><ChildContent><p>Button clicked @count times.</p><FluentTextInput Placeholder="Example input" AriaLabel="Example input" /></ChildContent></GlassCard><ProgressCard Items="Progress"/><div class="wide"><BarChartCard Points="Points" /></div><GlassCard Title="Theme picker"><p class="muted">Switches the workspace theme. Manage themes on the <a href="themes">Themes page</a>.</p><ThemePicker Label="Workspace theme" /></GlassCard></div>
-@code { private int count; private static readonly ProgressItem[] Progress = [new("Design",75),new("Development",40)]; private static readonly ChartPoint[] Points = [new("A",12),new("B",25),new("C",18)]; }
+<section class="gallery-section" aria-labelledby="gallery-charts">
+<div class="section-heading"><h2 id="gallery-charts">Charts</h2><span class="muted">SVG and CSS charts that follow the active theme. Hover segments, series and cells for detail; every chart has a text equivalent.</span></div>
+<div class="metrics">
+    <MetricCard Title="Sessions" Value="18.2k" Description="Sparkline with area"><Sparkline Values="Trend" Label="Sessions over 12 weeks" /></MetricCard>
+    <MetricCard Title="Net change" Value="-3" Description="Negative values and a gap"><Sparkline Values="Signed" Label="Net change over 9 days" ShowArea="false" /></MetricCard>
+    <MetricCard Title="No history" Value="—" Description="Empty state"><Sparkline Values="[]" Label="No history" /></MetricCard>
+</div>
+<div class="dashboard-grid">
+    <div class="wide"><CalendarHeatmapCard Title="Calendar heatmap" Description="20 weeks of sample values" Days="Heat" EndDate="HeatEnd" Weeks="20" FirstDayOfWeek="DayOfWeek.Monday" Unit="commits" /></div>
+    <RadarChartCard Title="Radar" Description="Two series, max 10" Axes="RadarAxes" Series="RadarSeries" Max="10" />
+    <DonutChartCard Title="Donut" Description="Hover a slice or legend entry" Segments="Slices" TotalLabel="visits" />
+    <TimelineCard Title="Timeline" Description="Every state" Items="Steps" />
+    <DonutChartCard Title="Donut (empty)" Segments="[]" />
+</div>
+</section>
+<section class="gallery-section" aria-labelledby="gallery-calendar">
+<div class="section-heading"><h2 id="gallery-calendar">Calendar</h2><span class="muted">Timed, overlapping, overnight, zero-length, multi-day and all-day entries in June 2026, plus a live alarm you can trigger.</span></div>
+<div class="dashboard-grid">
+    <div class="wide">
+        <WorkspaceCalendar Title="Sample calendar" Entries="CalendarSamples" @bind-View="calendarView" @bind-Date="calendarDate" FirstDayOfWeek="DayOfWeek.Monday" SnoozeMinutes="1">
+            <ToolbarContent>
+                <FluentButton Appearance="ButtonAppearance.Default" OnClick="AddTestAlarm">Alarm in 10 s</FluentButton>
+            </ToolbarContent>
+            <DetailsActions><span class="muted">Consumer actions render here.</span></DetailsActions>
+        </WorkspaceCalendar>
+    </div>
+    <div class="wide"><WorkspaceCalendar Title="Empty agenda" Entries="[]" View="CalendarView.Agenda" AvailableViews="[CalendarView.Agenda]" AgendaDays="7" EmptyText="Nothing scheduled this week." /></div>
+</div>
+</section>
+@code {
+    private int count;
+    private static readonly DateTime June = new(2026, 6, 15);
+    private CalendarView calendarView = CalendarView.Month;
+    private DateOnly? calendarDate = DateOnly.FromDateTime(June);
+    private int testAlarms;
+    private IReadOnlyList<CalendarEntry> CalendarSamples =
+    [
+        new("g-1", "Stand-up", June.AddHours(9.5), June.AddHours(9.75)) { Location = "Teams" },
+        new("g-2", "Review", June.AddHours(13), June.AddHours(14)) { Color = 2, Alarms = [CalendarAlarm.Before(June.AddHours(13), TimeSpan.FromMinutes(15))] },
+        new("g-3", "Overlapping sync", June.AddHours(13.5), June.AddHours(15)) { Color = 3 },
+        new("g-4", "Overnight release", June.AddDays(2).AddHours(22), June.AddDays(3).AddHours(2)) { Color = 3, Description = "Split across two days in week view." },
+        new("g-5", "Reminder", June.AddDays(1).AddHours(16), June.AddDays(1).AddHours(16)) { Color = 4 },
+        new("g-6", "On-call week", June.AddDays(-2).AddHours(8), June.AddDays(5).AddHours(8)) { Color = 3 },
+        CalendarEntry.ForDays("g-7", "Conference", new(2026, 6, 17), new(2026, 6, 19)) with { Color = 5, Location = "Melbourne" },
+        CalendarEntry.ForDays("g-8", "Sprint 12", new(2026, 6, 8), new(2026, 6, 21)) with { Color = 6 },
+        CalendarEntry.ForDays("g-9", "Holiday", new(2026, 6, 26), new(2026, 6, 26)) with { Color = 5 }
+    ];
+
+    private void AddTestAlarm()
+    {
+        var at = DateTime.Now.AddSeconds(10);
+        testAlarms++;
+        CalendarSamples = [.. CalendarSamples, new($"g-test-{testAlarms}", $"Test alarm {testAlarms}", at, at) { Color = 4, Alarms = [new CalendarAlarm(at)] }];
+    }
+    private static readonly ProgressItem[] Progress = [new("Design",75),new("Development",40)];
+    private static readonly ChartPoint[] Points = [new("A",12),new("B",25),new("C",18)];
+    private static readonly double[] Trend = [12, 14, 13, 17, 16, 19, 22, 21, 24, 23, 27, 29];
+    private static readonly double[] Signed = [4, 2, -1, double.NaN, -3, 1, 5, 2, -3];
+    private static readonly string[] RadarAxes = ["Speed", "Reliability", "Comfort", "Safety", "Efficiency", "Price"];
+    private static readonly ChartSeries[] RadarSeries = [new("Model A", [8, 6, 7, 9, 5, 4]), new("Model B", [5, 9, 6, 7, 8, 7])];
+    private static readonly ChartSegment[] Slices = [new("Search", 4200), new("Direct", 2600), new("Social", 1800), new("Email", 900), new("Referral", 500)];
+    private static readonly TimelineItem[] Steps =
+    [
+        new("Kick-off", "3 Mar", "Scope agreed", TimelineItemState.Completed),
+        new("Design review", "17 Mar", State: TimelineItemState.Completed),
+        new("Build", "Now", "Sprint 4 of 6", TimelineItemState.Current),
+        new("Security sign-off", "14 Apr", "Waiting on pen test", TimelineItemState.Attention),
+        new("Launch", "28 Apr")
+    ];
+    private static readonly DateOnly HeatEnd = new(2026, 6, 30);
+    private static readonly HeatmapDay[] Heat = Enumerable.Range(0, 140).Select(i => new HeatmapDay(HeatEnd.AddDays(-i), (i * 7 + i / 5) % 11 is var v && v > 3 ? v - 3 : 0)).ToArray();
+}

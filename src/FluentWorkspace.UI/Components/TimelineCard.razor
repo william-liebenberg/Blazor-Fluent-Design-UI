@@ -1,0 +1,66 @@
+<GlassCard Title="@Title" Class="fw-chart-card">
+    <HeaderActions>@if (!string.IsNullOrWhiteSpace(Description)) { <span class="muted">@Description</span> }</HeaderActions>
+    <ChildContent>
+        @if (Items.Count == 0)
+        {
+            <p class="muted fw-chart-empty">@EmptyText</p>
+        }
+        else
+        {
+            <ol class="fw-timeline">
+                @for (var i = 0; i < Items.Count; i++)
+                {
+                    var item = Items[i];
+                    <li class="fw-timeline-item @StateClass(item.State)" style="--fw-t:@i" aria-current="@(item.State == TimelineItemState.Current ? "step" : null)">
+                        <span class="fw-timeline-marker" aria-hidden="true">@Glyph(item.State)</span>
+                        <div class="fw-timeline-body">
+                            <div class="fw-timeline-heading">
+                                <span class="fw-timeline-title">@item.Title</span>
+                                <span class="fw-timeline-when muted">@item.When</span>
+                            </div>
+                            <span class="fw-timeline-state">@StateText(item.State)</span>
+                            @if (!string.IsNullOrWhiteSpace(item.Description))
+                            {
+                                <p class="muted">@item.Description</p>
+                            }
+                        </div>
+                    </li>
+                }
+            </ol>
+        }
+    </ChildContent>
+</GlassCard>
+@code {
+    [Parameter] public string Title { get; set; } = "Timeline";
+    [Parameter] public string? Description { get; set; }
+
+    /// <summary>Entries in display order (the consumer decides chronological direction).</summary>
+    [Parameter] public IReadOnlyList<TimelineItem> Items { get; set; } = [];
+
+    [Parameter] public string EmptyText { get; set; } = "Nothing scheduled.";
+
+    protected override void OnParametersSet() => Items ??= [];
+
+    private static string StateClass(TimelineItemState state) => state switch
+    {
+        TimelineItemState.Completed => "completed",
+        TimelineItemState.Current => "current",
+        TimelineItemState.Attention => "attention",
+        _ => "upcoming"
+    };
+
+    private static string Glyph(TimelineItemState state) => state switch
+    {
+        TimelineItemState.Completed => "✓",
+        TimelineItemState.Attention => "!",
+        _ => ""
+    };
+
+    private static string StateText(TimelineItemState state) => state switch
+    {
+        TimelineItemState.Completed => "Completed",
+        TimelineItemState.Current => "In progress",
+        TimelineItemState.Attention => "Needs attention",
+        _ => "Upcoming"
+    };
+}

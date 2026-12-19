@@ -36,19 +36,43 @@ public sealed class WorkspaceState
             new("Priya Shah", "Mobile engineer", "priya.shah@example.com", Availability.Away),
             new("Chris Lee", "Quality engineer", "chris.lee@example.com", Availability.Offline)
         ];
-        Events =
+        Events = SampleEvents(Today, DateTime.Now);
+    }
+
+    private static List<CalendarEvent> SampleEvents(DateOnly today, DateTime now)
+    {
+        var midnight = today.ToDateTime(TimeOnly.MinValue);
+        DateTime At(int day, double hour) => midnight.AddDays(day).AddHours(hour);
+        CalendarEvent Days(string id, string title, int first, int last, EventCategory category, string location) =>
+            new(id, title, At(first, 0), At(last, 0), location) { AllDay = true, Category = category };
+
+        var soon = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMinute)).AddMinutes(2);
+        List<CalendarEvent> events =
         [
-            new("Team stand-up", Today, new(9, 30), new(9, 45), "Teams"),
-            new("API design review", Today, new(13, 0), new(14, 0), "Room 4.02"),
-            new("Design critique", Today.AddDays(1), new(10, 0), new(11, 0), "Studio"),
-            new("Team stand-up", Today.AddDays(1), new(9, 30), new(9, 45), "Teams"),
-            new("Migration go/no-go", Today.AddDays(2), new(15, 0), new(15, 30), "Teams"),
-            new("1:1 with Alex", Today.AddDays(3), new(11, 0), new(11, 30), "Café"),
-            new("Sprint demo", Today.AddDays(4), new(14, 0), new(15, 0), "Town hall"),
-            new("Sprint planning", Today.AddDays(7), new(10, 0), new(12, 0), "Room 4.02"),
-            new("Accessibility clinic", Today.AddDays(9), new(14, 0), new(15, 0), "Teams"),
-            new("Retrospective", Today.AddDays(-3), new(16, 0), new(17, 0), "Studio")
+            Days("sprint-42", "Sprint 42", -3, 10, EventCategory.Planning, "Platform v2") with { Notes = "Two-week sprint: tenant model, API review follow-ups and the production cut-over." },
+            Days("conference", "Fluent Dev Conference", 7, 9, EventCategory.OutOfOffice, "Melbourne") with { Notes = "Alex and Jamie are speaking on day two.", Alarm = At(6, 17) },
+            Days("holiday", "Public holiday", 11, 11, EventCategory.OutOfOffice, "Office closed"),
+            Days("leave-alex", "Annual leave · Alex", 14, 20, EventCategory.OutOfOffice, "Out of office"),
+            new("on-call", "On-call rotation · Sam", At(-2, 8), At(5, 8), "Pager") { Category = EventCategory.Operations, Notes = "Hand over in the operations channel at 8:00." },
+            new("retro", "Retrospective", At(-3, 16), At(-3, 17), "Studio") { Category = EventCategory.Meeting },
+            new("api-review", "API design review", At(0, 13), At(0, 14), "Room 4.02") { Category = EventCategory.Review, Alarm = At(0, 12.75), Notes = "Bring the tenant model proposal and open questions." },
+            new("arch-sync", "Architecture sync", At(0, 13.5), At(0, 14.5), "Teams") { Category = EventCategory.Meeting },
+            new("stretch", "Stretch break", soon, soon, "Wherever you are") { Category = EventCategory.Deadline, Alarm = soon, Notes = "A zero-length reminder with an alarm two minutes after the session started." },
+            new("critique", "Design critique", At(1, 10), At(1, 11), "Studio") { Category = EventCategory.Review },
+            new("workshop", "Architecture workshop", At(1, 13), At(1, 17), "Room 4.02") { Category = EventCategory.Review, Notes = "Half-day workshop on multi-tenant data isolation." },
+            new("go-no-go", "Migration go/no-go", At(2, 15), At(2, 15.5), "Teams") { Category = EventCategory.Operations, Alarm = At(2, 14.75) },
+            new("cutover", "Production cut-over", At(2, 22), At(3, 2), "Operations bridge") { Category = EventCategory.Operations, Alarm = At(2, 21), Notes = "Overnight change window. Rollback decision at 01:30." },
+            new("one-on-one", "1:1 with Alex", At(3, 11), At(3, 11.5), "Café") { Category = EventCategory.Meeting },
+            new("sprint-demo", "Sprint demo", At(4, 14), At(4, 15), "Town hall") { Category = EventCategory.Meeting, Alarm = At(4, 13.5) },
+            new("planning", "Sprint planning", At(10, 10), At(10, 12), "Room 4.02") { Category = EventCategory.Planning },
+            new("a11y-clinic", "Accessibility clinic", At(12, 14), At(12, 15), "Teams") { Category = EventCategory.Review }
         ];
+        for (var day = -7; day <= 21; day++)
+        {
+            if (midnight.AddDays(day).DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) continue;
+            events.Add(new($"standup-{day}", "Team stand-up", At(day, 9.5), At(day, 9.75), "Teams") { Category = EventCategory.Meeting });
+        }
+        return events;
     }
 
     public event Action? Changed;
@@ -101,7 +125,17 @@ public sealed class WorkItem(string name, DateOnly due, string project = "Genera
 
 public sealed record Project(string Name, int Progress, string Owner, ProjectStatus Status, DateOnly Due, string Summary);
 public sealed record TeamMember(string Name, string Role, string Email, Availability Availability);
-public sealed record CalendarEvent(string Title, DateOnly Date, TimeOnly Start, TimeOnly End, string Location);
+/// <summary>Demo event. Timed events run from Start up to End; all-day events cover the dates of Start through End. Alarm is one optional wall-clock time.</summary>
+public sealed record CalendarEvent(string Id, string Title, DateTime Start, DateTime End, string Location)
+{
+    public bool AllDay { get; init; }
+    public string? Notes { get; init; }
+    public EventCategory Category { get; init; } = EventCategory.Meeting;
+    public DateTime? Alarm { get; init; }
+}
+
+/// <summary>Values double as calendar colours 1–6.</summary>
+public enum EventCategory { Meeting = 1, Review = 2, Operations = 3, Deadline = 4, OutOfOffice = 5, Planning = 6 }
 
 public sealed record WorkspaceSettings
 {

@@ -1,0 +1,89 @@
+<GlassCard Title="@Title" Class="fw-chart-card">
+    <HeaderActions>@if (!string.IsNullOrWhiteSpace(Description)) { <span class="muted">@Description</span> }</HeaderActions>
+    <ChildContent>
+        @if (_total <= 0)
+        {
+            <p class="muted fw-chart-empty">@EmptyText</p>
+        }
+        else
+        {
+            <div class="fw-donut @(_active is null ? null : "has-active")">
+                <div class="fw-donut-figure" role="img" aria-label="@_summary">
+                    <svg viewBox="0 0 42 42" aria-hidden="true" focusable="false">
+                        <circle class="fw-donut-track" cx="21" cy="21" r="16" pathLength="100" />
+                        @for (var i = 0; i < _arcs.Count; i++)
+                        {
+                            var index = i;
+                            var arc = _arcs[i];
+                            if (arc.Length > 0)
+                            {
+                                <circle class="fw-donut-segment @(index == _active ? "active" : null)" cx="21" cy="21" r="16" pathLength="100"
+                                        style="@($"{ChartMath.SeriesColor(index)};--fw-len:{ChartMath.Num(arc.Length)};--fw-off:{ChartMath.Num(-arc.Offset)};--fw-seg:{index}")"
+                                        @onmouseenter="() => Activate(index)" @onmouseleave="Deactivate" />
+                            }
+                        }
+                    </svg>
+                    <div class="fw-donut-center" aria-hidden="true">
+                        @if (_active is int a)
+                        {
+                            <strong>@Format(Segments[a].Value)</strong>
+                            <span>@Segments[a].Label · @Percent(_arcs[a])</span>
+                        }
+                        else
+                        {
+                            <strong>@Format(_total)</strong>
+                            <span>@TotalLabel</span>
+                        }
+                    </div>
+                </div>
+                <ul class="fw-chart-legend">
+                    @for (var i = 0; i < Segments.Count; i++)
+                    {
+                        var index = i;
+                        <li class="@(index == _active ? "active" : null)" style="@ChartMath.SeriesColor(index)" @onmouseenter="() => Activate(index)" @onmouseleave="Deactivate">
+                            <i class="fw-legend-swatch" aria-hidden="true"></i>
+                            <span class="fw-legend-label">@Segments[index].Label</span>
+                            <span class="fw-legend-value">@Format(ChartMath.Positive(Segments[index].Value)) <span class="muted">@Percent(_arcs[index])</span></span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    </ChildContent>
+</GlassCard>
+@code {
+    private IReadOnlyList<DonutArc> _arcs = [];
+    private double _total;
+    private string _summary = "";
+    private int? _active;
+
+    [Parameter] public string Title { get; set; } = "Breakdown";
+    [Parameter] public string? Description { get; set; }
+
+    /// <summary>Slices in display order. Colours cycle through the <c>--fw-chart-1</c>…<c>--fw-chart-6</c> tokens.</summary>
+    [Parameter] public IReadOnlyList<ChartSegment> Segments { get; set; } = [];
+
+    /// <summary>Caption under the total in the centre of the ring.</summary>
+    [Parameter] public string TotalLabel { get; set; } = "Total";
+
+    /// <summary>.NET format string for values; defaults to "0.##".</summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    [Parameter] public string EmptyText { get; set; } = "No data yet.";
+
+    protected override void OnParametersSet()
+    {
+        Segments ??= [];
+        _arcs = ChartMath.DonutArcs(Segments.Select(s => s.Value).ToArray());
+        _total = Segments.Sum(s => ChartMath.Positive(s.Value));
+        if (_active >= Segments.Count) _active = null;
+        _summary = $"{Title}: " + string.Join(", ", Segments.Select((s, i) => $"{s.Label} {Format(ChartMath.Positive(s.Value))} ({Percent(_arcs[i])})")) + $". {TotalLabel} {Format(_total)}";
+    }
+
+    private void Activate(int index) => _active = index;
+    private void Deactivate() => _active = null;
+    private string Format(double value) => ChartMath.Display(value, ValueFormat);
+
+    private static string Percent(DonutArc arc) =>
+        arc.Percent is > 0 and < 1 ? "<1%" : Math.Round(arc.Percent).ToString("0", System.Globalization.CultureInfo.CurrentCulture) + "%";
+}
