@@ -1,18 +1,6 @@
 body { margin: 0; }
 
-/* Host-level Fluent brand tokens so native controls share the workspace violet accent (white-on-brand stays >= 4.5:1). */
-.workspace {
-  --colorBrandBackground: #6d5dfc; --colorBrandBackgroundHover: #5d4dea; --colorBrandBackgroundPressed: #4e3fd6;
-  --colorBrandBackground2: #efedff; --colorBrandStroke1: #6d5dfc; --colorBrandStroke2: #c9c3ff;
-  --colorBrandForeground1: #5a4ae3; --colorBrandForegroundLink: #5a4ae3; --colorBrandForegroundLinkHover: #4a3bcf; --colorBrandForegroundLinkPressed: #3d30b8;
-  --colorCompoundBrandBackground: #6d5dfc; --colorCompoundBrandBackgroundHover: #5d4dea; --colorCompoundBrandBackgroundPressed: #4e3fd6; --colorCompoundBrandStroke: #6d5dfc;
-}
-.workspace.dark {
-  --colorBrandBackground: #6d5dfc; --colorBrandBackgroundHover: #5f4ff0; --colorBrandBackgroundPressed: #5142de;
-  --colorBrandBackground2: #2a2550; --colorBrandStroke1: #a59bff; --colorBrandStroke2: #4b4390;
-  --colorBrandForeground1: #b7aeff; --colorBrandForegroundLink: #b7aeff; --colorBrandForegroundLinkHover: #c9c2ff; --colorBrandForegroundLinkPressed: #a59bff;
-  --colorCompoundBrandBackground: #a59bff; --colorCompoundBrandBackgroundHover: #b3aaff; --colorCompoundBrandBackgroundPressed: #988dff; --colorCompoundBrandStroke: #a59bff;
-}
+/* Fluent brand tokens come from the active workspace theme (see WorkspaceThemePalette.Brand). */
 
 /* Stagger entrance order for demo-only grids (the library already indexes .metrics and .dashboard-grid). */
 .workspace :is(.page-stack, .card-grid, .calendar-week) > :nth-child(2) { --fw-i: 1; }

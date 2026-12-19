@@ -1,0 +1,65 @@
+@implements IDisposable
+@inject WorkspaceThemeService Themes
+<div class="fw-theme-picker @Class">
+    <FluentSelect TOption="WorkspaceTheme" TValue="string" Items="Themes.Themes" OptionValue="@(t => t.Id)" OptionText="ThemeLabel"
+                  Label="@Label" AriaLabel="@(Label ?? "Theme")" Width="@Width" Disabled="@(!Themes.IsLoaded || busy)"
+                  @bind-Value="selectedId" @bind-Value:after="ApplyAsync" />
+    @if (error is not null) { <span class="fw-theme-picker-error" role="status">@error</span> }
+</div>
+@code {
+    private string? selectedId;
+    private string? error;
+    private bool busy;
+
+    /// <summary>Visible label. When omitted the select is labelled "Theme" for assistive technology only.</summary>
+    [Parameter] public string? Label { get; set; }
+    /// <summary>CSS width of the select, for example "180px".</summary>
+    [Parameter] public string? Width { get; set; }
+    [Parameter] public string? Class { get; set; }
+    /// <summary>Raised after the user applies a theme.</summary>
+    [Parameter] public EventCallback<WorkspaceTheme> OnThemeChanged { get; set; }
+
+    /// <summary>Theme name with its supported mode when it supports only one.</summary>
+    public static string ThemeLabel(WorkspaceTheme theme) => theme.Modes switch
+    {
+        WorkspaceThemeModes.Light => $"{theme.Name} (light only)",
+        WorkspaceThemeModes.Dark => $"{theme.Name} (dark only)",
+        _ => theme.Name,
+    };
+
+    protected override void OnInitialized()
+    {
+        selectedId = Themes.ActiveTheme.Id;
+        Themes.Changed += OnThemesChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await Themes.LoadAsync();
+    }
+
+    private void OnThemesChanged() => _ = InvokeAsync(() => { if (!busy) selectedId = Themes.ActiveTheme.Id; StateHasChanged(); });
+
+    private async Task ApplyAsync()
+    {
+        if (selectedId is null || selectedId == Themes.ActiveTheme.Id) return;
+        busy = true;
+        error = null;
+        try
+        {
+            await Themes.SetActiveThemeAsync(selectedId);
+        }
+        catch (Exception)
+        {
+            error = Themes.ActiveTheme.Id == selectedId ? "Theme applied, but it could not be saved for next time." : "That theme could not be applied.";
+        }
+        finally
+        {
+            busy = false;
+            selectedId = Themes.ActiveTheme.Id;
+        }
+        if (error is null) await OnThemeChanged.InvokeAsync(Themes.ActiveTheme);
+    }
+
+    public void Dispose() => Themes.Changed -= OnThemesChanged;
+}

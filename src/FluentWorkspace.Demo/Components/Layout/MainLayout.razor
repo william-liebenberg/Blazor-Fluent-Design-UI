@@ -3,11 +3,12 @@
 @inject WorkspaceState State
 <WorkspaceShell Brand="@State.Settings.WorkspaceName" UserName="@State.Settings.DisplayName" Links="Links">
     <PinnedContent><small>PINNED</small><NavLink href="projects#project-platform-v2">◉ Platform v2</NavLink><NavLink href="projects#project-design-system">◉ Design system</NavLink></PinnedContent>
+    <TopbarContent><ThemePicker Width="170px" /></TopbarContent>
     <ChildContent>@Body</ChildContent>
 </WorkspaceShell>
 <FluentProviders />
 @code {
-    private static readonly WorkspaceLink[] Links = [new("Overview", "/", "⌂"), new("Tasks", "tasks", "☑"), new("Projects", "projects", "▱"), new("Calendar", "calendar", "▦"), new("Insights", "insights", "▥"), new("Team", "team", "♙"), new("Settings", "settings", "⚙"), new("Components", "components", "◇")];
+    private static readonly WorkspaceLink[] Links = [new("Overview", "/", "⌂"), new("Tasks", "tasks", "☑"), new("Projects", "projects", "▱"), new("Calendar", "calendar", "▦"), new("Insights", "insights", "▥"), new("Team", "team", "♙"), new("Settings", "settings", "⚙"), new("Themes", "themes", "◐"), new("Components", "components", "◇")];
     protected override void OnInitialized() => State.Changed += OnStateChanged;
     private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
     public void Dispose() => State.Changed -= OnStateChanged;

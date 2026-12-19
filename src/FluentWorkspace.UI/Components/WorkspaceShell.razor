@@ -2,7 +2,10 @@
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
 @inject IThemeService ThemeService
-<div class="workspace @(dark ? "dark" : "light") @(collapsed ? "collapsed" : "") @(MotionEnabled ? "fw-motion" : "")">
+@inject WorkspaceThemeService Themes
+@* Zero-specificity theme tokens: host CSS overrides on .workspace still win. Values are validated hex colours and integers only. *@
+<style>@ThemeCss</style>
+<div class="workspace @scope @(dark ? "dark" : "light") @(collapsed ? "collapsed" : "") @(MotionEnabled ? "fw-motion" : "")" data-fw-theme="@Themes.EffectiveTheme.Id">
     <aside class="sidebar glass">
         <div class="brand"><span class="brand-mark">◈</span><span class="nav-label">@Brand</span></div>
         <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="@(() => collapsed = !collapsed)" aria-label="Toggle sidebar">☰</FluentButton>
@@ -16,7 +19,7 @@
         <div class="profile"><div class="profile-identity"><FluentAvatar Name="@UserName" Size="AvatarSize.Size32" /><span class="nav-label">@UserName</span></div><span class="nav-label muted">Workspace member</span></div>
     </aside>
     <main class="main-area">
-        <header class="topbar"><FluentButton Appearance="ButtonAppearance.Default" OnClick="OpenSearch">⌕ Search · Ctrl+K</FluentButton><FluentButton Appearance="ButtonAppearance.Subtle" OnClick="ToggleTheme" aria-label="Toggle theme">@(dark ? "☀ Light" : "☾ Dark")</FluentButton></header>
+        <header class="topbar"><FluentButton Appearance="ButtonAppearance.Default" OnClick="OpenSearch">⌕ Search · Ctrl+K</FluentButton><div class="topbar-actions">@TopbarContent@if (Themes.EffectiveTheme.SupportsBoth) { <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="ToggleTheme" aria-label="@(dark ? "Switch to light mode" : "Switch to dark mode")">@(dark ? "☀ Light" : "☾ Dark")</FluentButton> }</div></header>
         @ChildContent
     </main>
     @if (searchOpen)
@@ -30,7 +33,12 @@
     }
 </div>
 @code {
-    private bool dark, collapsed, searchOpen, interactiveReady;
+    private bool prefersDark, collapsed, searchOpen, interactiveReady;
+    private bool? fluentDark;
+    private readonly string scope = "fw-ts-" + Guid.NewGuid().ToString("N")[..8];
+    // Single-mode themes force their mode; otherwise the user's light/dark preference applies.
+    private bool dark => Themes.EffectiveTheme.ResolveDark(prefersDark);
+    private string ThemeCss => $":where(.workspace.{scope}){{{WorkspaceThemeCss.Declarations(Themes.EffectiveTheme, dark)}}}";
     // Entrance motion is enabled for static SSR, or once interactive rendering has replaced the prerendered DOM.
     private bool MotionEnabled => interactiveReady || (!RendererInfo.IsInteractive && AssignedRenderMode is null);
     private string query = "";
@@ -41,8 +49,11 @@
     [Parameter] public IReadOnlyList<WorkspaceLink> Links { get; set; } = [];
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public RenderFragment? PinnedContent { get; set; }
+    /// <summary>Extra top bar controls rendered before the light/dark toggle, for example a ThemePicker.</summary>
+    [Parameter] public RenderFragment? TopbarContent { get; set; }
     private IJSObjectReference? module;
     private IJSObjectReference? controller;
+    protected override void OnInitialized() => Themes.Changed += OnThemesChanged;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
@@ -52,7 +63,8 @@
             module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/FluentWorkspace.UI/workspace.js");
             reference = DotNetObjectReference.Create(this);
             controller = await module.InvokeAsync<IJSObjectReference>("attach", reference, StorageKey);
-            dark = await controller.InvokeAsync<bool>("getDark");
+            prefersDark = await controller.InvokeAsync<bool>("getDark");
+            await Themes.LoadAsync();
         }
         catch (JSDisconnectedException) { return; }
         await ApplyFluentThemeAsync();
@@ -60,14 +72,17 @@
     }
     private async Task ToggleTheme()
     {
-        dark = !dark;
+        prefersDark = !dark;
         await ApplyFluentThemeAsync();
-        try { if (controller is not null) await controller.InvokeVoidAsync("setDark", dark); }
+        try { if (controller is not null) await controller.InvokeVoidAsync("setDark", prefersDark); }
         catch (JSDisconnectedException) { }
     }
+    private void OnThemesChanged() => _ = InvokeAsync(async () => { await ApplyFluentThemeAsync(); StateHasChanged(); });
     // Native Fluent controls are themed separately from the workspace tokens in v5.
     private async Task ApplyFluentThemeAsync()
     {
+        if (!interactiveReady || fluentDark == dark) return;
+        fluentDark = dark;
         try { await ThemeService.SetThemeAsync(dark ? ThemeMode.Dark : ThemeMode.Light); }
         catch (JSDisconnectedException) { }
     }
@@ -75,6 +90,7 @@
     [JSInvokable] public Task CloseSearch() => InvokeAsync(() => { searchOpen = false; StateHasChanged(); });
     public async ValueTask DisposeAsync()
     {
+        Themes.Changed -= OnThemesChanged;
         try { if (controller is not null) { await controller.InvokeVoidAsync("dispose"); await controller.DisposeAsync(); } if (module is not null) await module.DisposeAsync(); }
         catch (JSDisconnectedException) { }
         finally { reference?.Dispose(); }

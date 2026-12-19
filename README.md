@@ -28,7 +28,7 @@ Set body margin to zero in your host CSS. The shell loads its own JS module. Add
     private static readonly WorkspaceLink[] Links = [new("Home", "/", "⌂")];
 }
 ```
-See docs/components.md for component contracts and theming.
+See docs/components.md for component contracts and theming. Users can switch themes with `<ThemePicker />` (for example in the shell's `TopbarContent`) and create, edit, duplicate and delete themes with `<ThemeEditor />`; each theme supports light, dark or both modes. Configure built-in themes, the default and storage with `AddFluentWorkspace(themes => ...)`.
 
 ## Package
 ```sh
@@ -37,7 +37,7 @@ dotnet pack src/FluentWorkspace.UI -c Release -o ./artifacts
 Add `artifacts` as a local NuGet source and install FluentWorkspace.UI 0.2.0. The package includes static web assets. The centrally managed Fluent UI Blazor version is pinned to 5.1.0 in `Directory.Packages.props` (Central Package Management rejects floating versions, NU1011); update it deliberately and re-verify before packing or releasing. No package has been published.
 
 ## Verification and limitations
-The generation environment has no .NET SDK; compilation, package creation and browser tests have not been performed. The design remains an interpretation, not a pixel-perfect clone. The library targets net11.0; WASM compatibility is not verified. The shell assumes one instance per interactive page; its command palette is a basic dialog, without production-grade focus trapping. Demo tasks, projects, events, team members and settings are sample data held in memory per interactive circuit; they reset on reload and nothing is sent or persisted. The chart supports nonnegative values and is CSS-based. The library intentionally uses native NavLink for navigation styling. See docs/verification.md for smoke tests.
+The generation environment has no .NET SDK; compilation, package creation and browser tests have not been performed. The design remains an interpretation, not a pixel-perfect clone. The library targets net11.0; WASM compatibility is not verified. The shell assumes one instance per interactive page; its command palette is a basic dialog, without production-grade focus trapping. Demo tasks, projects, events, team members and settings are sample data held in memory per interactive circuit; they reset on reload and nothing is sent or persisted. The chart supports nonnegative values and is CSS-based. Custom themes are stored in browser localStorage by default (replace `IWorkspaceThemeStore` for server storage) and load after the interactive circuit starts, so prerendered pages briefly show the default theme. The library intentionally uses native NavLink for navigation styling. See docs/verification.md for smoke tests.
 
 ## AI-assisted development
 

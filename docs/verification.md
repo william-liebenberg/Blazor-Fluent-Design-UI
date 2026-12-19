@@ -4,6 +4,7 @@
 - Add and complete tasks; verify overview metrics.
 - On Tasks, Projects, Calendar and Team, submit empty and invalid forms, then create items; verify validation, success and empty-filter states. Save Settings and verify the shell brand and user name update.
 - Toggle dark mode and reload; verify persistence.
+- Switch themes from the top bar picker: single-mode themes (Daylight, Midnight) force their mode and hide the toggle; native Fluent buttons follow the theme brand. On /themes, duplicate, edit (with live preview), validate a blank or duplicate name, save, apply, reload, then delete the active custom theme and verify it reverts to the default.
 - Collapse sidebar and test at 375, 768 and 1440px widths.
 - Open command palette with Ctrl/Cmd+K, search, navigate and close with Escape.
 - Test keyboard navigation and contrast; improve dialog focus management before production.

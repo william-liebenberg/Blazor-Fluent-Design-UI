@@ -1,0 +1,397 @@
+@implements IDisposable
+@inject WorkspaceThemeService Themes
+<div class="fw-theme-editor @Class">
+    @if (!Themes.IsLoaded)
+    {
+        <GlassCard Title="Themes"><p class="muted" role="status">Loading themes…</p></GlassCard>
+    }
+    else
+    {
+        @if (Themes.LoadError is not null)
+        {
+            <FluentMessageBar Intent="MessageBarIntent.Warning" Title="Saved themes unavailable" AllowDismiss="false">@Themes.LoadError</FluentMessageBar>
+        }
+        @if (status is not null)
+        {
+            <div role="status"><FluentMessageBar Intent="status.Value.Intent" Title="@status.Value.Title" AllowDismiss="false">@status.Value.Detail</FluentMessageBar></div>
+        }
+        @if (draft is not null)
+        {
+            <GlassCard Title="@(isNew ? "New theme" : $"Edit {originalName}")" Class="fw-theme-form-card">
+                <div class="fw-theme-form">
+                    <div class="fw-theme-fields-column">
+                        @if (errors.Count > 0)
+                        {
+                            <div role="alert"><FluentMessageBar Intent="MessageBarIntent.Error" Title="Theme not saved" AllowDismiss="false"><ul class="fw-theme-errors">@foreach (var e in errors) { <li>@e</li> }</ul></FluentMessageBar></div>
+                        }
+                        <div class="fw-theme-fields">
+                            <FluentTextInput @bind-Value="draft.Name" @bind-Value:after="OnDraftChanged" Label="Name" Required="true" MaxLength="WorkspaceThemeValidator.MaxNameLength" Immediate="true" Autofocus="true" />
+                            <FluentRadioGroup TValue="WorkspaceThemeModes" Label="Supported modes" @bind-Value="draft.Modes" @bind-Value:after="OnModesChanged">
+                                <FluentRadio TValue="WorkspaceThemeModes" Value="WorkspaceThemeModes.Both" Label="Light and dark" />
+                                <FluentRadio TValue="WorkspaceThemeModes" Value="WorkspaceThemeModes.Light" Label="Light only" />
+                                <FluentRadio TValue="WorkspaceThemeModes" Value="WorkspaceThemeModes.Dark" Label="Dark only" />
+                            </FluentRadioGroup>
+                        </div>
+                        @if (draft.Modes == WorkspaceThemeModes.Both)
+                        {
+                            <FluentRadioGroup TValue="string" Label="Palette to edit" Orientation="Orientation.Horizontal" @bind-Value="editMode">
+                                <FluentRadio TValue="string" Value="@("light")" Label="Light" />
+                                <FluentRadio TValue="string" Value="@("dark")" Label="Dark" />
+                            </FluentRadioGroup>
+                        }
+                        @PaletteFields(EditingPalette, EditingDark ? "Dark" : "Light")
+                        <fieldset class="fw-theme-group">
+                            <legend>Shape and glass</legend>
+                            <div class="fw-theme-fields">
+                                <FluentSlider TValue="int" @bind-Value="draft.Radius" @bind-Value:after="OnDraftChanged" Min="0" Max="WorkspaceThemeValidator.MaxRadius" Step="1" Label="@($"Corner radius ({draft.Radius}px)")" />
+                                <FluentSlider TValue="int" @bind-Value="draft.Blur" @bind-Value:after="OnDraftChanged" Min="0" Max="WorkspaceThemeValidator.MaxBlur" Step="1" Label="@($"Glass blur ({draft.Blur}px)")" />
+                            </div>
+                        </fieldset>
+                    </div>
+                    <aside class="fw-theme-side" aria-label="Preview and contrast">
+                        <div class="fw-theme-preview" style="@PreviewStyle(EditingPalette)" aria-hidden="true">
+                            <div class="fw-theme-preview-card">
+                                <span class="fw-theme-preview-title">@(string.IsNullOrWhiteSpace(draft.Name) ? "Theme" : draft.Name)</span>
+                                <span class="fw-theme-preview-muted">@(EditingDark ? "Dark" : "Light") palette</span>
+                                <span class="fw-theme-preview-metric">42</span>
+                                <span class="fw-theme-preview-bars"><i style="height:40%"></i><i style="height:75%"></i><i style="height:55%"></i><i style="height:95%"></i><i style="height:65%"></i></span>
+                                @if (EditingPalette.UseBrand) { <span class="fw-theme-preview-button">Button</span> }
+                            </div>
+                        </div>
+                        <FluentSwitch @bind-Value="livePreview" @bind-Value:after="SyncPreview" Label="Preview on this workspace" />
+                        <section class="fw-theme-contrast" aria-labelledby="@($"{uid}-contrast")">
+                            <h3 id="@($"{uid}-contrast")">Contrast</h3>
+                            <p class="muted">Estimated against cards without ambient glow. Aim above the minimum.</p>
+                            @foreach (var (mode, palette) in SupportedPalettes())
+                            {
+                                <ul class="fw-contrast-list" aria-label="@($"{mode} palette contrast")">
+                                    @foreach (var check in WorkspaceThemeValidator.CheckContrast(palette.ToPalette()))
+                                    {
+                                        <li class="@(check.Passes ? "pass" : "low")">
+                                            <span>@mode · @check.Label</span>
+                                            <span class="fw-contrast-ratio">@check.Ratio.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture):1 <span class="fw-contrast-result">@(check.Passes ? "Pass" : $"Low (min {check.Minimum:0.#})")</span></span>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </section>
+                    </aside>
+                </div>
+                <div class="fw-theme-form-actions">
+                    <FluentButton Appearance="ButtonAppearance.Default" OnClick="CancelEdit" Disabled="saving">Cancel</FluentButton>
+                    <FluentButton Appearance="ButtonAppearance.Primary" OnClick="SaveAsync" Loading="saving" Disabled="saving">@(isNew ? "Create theme" : "Save theme")</FluentButton>
+                </div>
+            </GlassCard>
+        }
+        <GlassCard Title="Themes">
+            <HeaderActions>
+                <FluentButton Appearance="ButtonAppearance.Primary" OnClick="NewTheme" Disabled="@(!Themes.CanAddCustomTheme || saving)">New theme</FluentButton>
+            </HeaderActions>
+            <ChildContent>
+                @if (!Themes.CanAddCustomTheme)
+                {
+                    <p class="muted">You have reached the limit of @Themes.MaxCustomThemes custom themes. Delete one to create or duplicate another.</p>
+                }
+                <ul class="fw-theme-grid" aria-label="Available themes">
+                    @foreach (var theme in Themes.Themes)
+                    {
+                        var active = theme.Id == Themes.ActiveTheme.Id;
+                        <li class="fw-theme-tile @(active ? "active" : "")" aria-current="@(active ? "true" : null)">
+                            <div class="fw-theme-swatches" aria-hidden="true">
+                                @if (theme.Light is not null) { <span style="@SwatchStyle(theme.Light)"></span> }
+                                @if (theme.Dark is not null) { <span style="@SwatchStyle(theme.Dark)"></span> }
+                            </div>
+                            <div class="fw-theme-tile-heading">
+                                <h3>@theme.Name</h3>
+                                <div class="fw-theme-badges">
+                                    @if (active) { <FluentBadge Appearance="BadgeAppearance.Filled" Color="BadgeColor.Brand" Content="Active" /> }
+                                    <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Informative" Content="@ModeLabel(theme.Modes)" />
+                                    <FluentBadge Appearance="BadgeAppearance.Outline" Color="BadgeColor.Informative" Content="@(theme.IsReadOnly ? "Built-in" : "Custom")" />
+                                </div>
+                            </div>
+                            @if (confirmDeleteId == theme.Id)
+                            {
+                                <div class="fw-theme-confirm" role="group" aria-label="@($"Confirm deleting {theme.Name}")">
+                                    <span>Delete @theme.Name? This can't be undone.</span>
+                                    <div class="fw-theme-actions">
+                                        <FluentButton Appearance="ButtonAppearance.Default" OnClick="@(() => confirmDeleteId = null)" Autofocus="true" Disabled="@(busyId == theme.Id)">Keep</FluentButton>
+                                        <FluentButton Appearance="ButtonAppearance.Primary" OnClick="@(() => DeleteAsync(theme))" Loading="@(busyId == theme.Id)" Disabled="@(busyId == theme.Id)" aria-label="@($"Delete {theme.Name} permanently")">Delete</FluentButton>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="fw-theme-actions">
+                                    <FluentButton Appearance="@(active ? ButtonAppearance.Subtle : ButtonAppearance.Default)" OnClick="@(() => ApplyAsync(theme))" Disabled="@(active || busyId is not null)" aria-label="@(active ? $"{theme.Name} is applied" : $"Apply {theme.Name}")">@(active ? "Applied" : "Apply")</FluentButton>
+                                    @if (!theme.IsReadOnly) { <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="@(() => Edit(theme))" Disabled="saving" aria-label="@($"Edit {theme.Name}")">Edit</FluentButton> }
+                                    <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="@(() => Duplicate(theme))" Disabled="@(!Themes.CanAddCustomTheme || saving)" aria-label="@($"Duplicate {theme.Name}")">Duplicate</FluentButton>
+                                    @if (!theme.IsReadOnly) { <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="@(() => confirmDeleteId = theme.Id)" Disabled="@(busyId is not null)" aria-label="@($"Delete {theme.Name}")">Delete</FluentButton> }
+                                </div>
+                            }
+                        </li>
+                    }
+                </ul>
+            </ChildContent>
+        </GlassCard>
+    }
+</div>
+@code {
+    private readonly string uid = "fw-te-" + Guid.NewGuid().ToString("N")[..8];
+    private ThemeDraft? draft;
+    private bool isNew, saving, livePreview = true, previewOwned;
+    private string originalName = "";
+    private string editMode = "light";
+    private string? confirmDeleteId, busyId;
+    private IReadOnlyList<string> errors = [];
+    private (MessageBarIntent Intent, string Title, string Detail)? status;
+
+    [Parameter] public string? Class { get; set; }
+    /// <summary>Raised after a theme is created or updated.</summary>
+    [Parameter] public EventCallback<WorkspaceTheme> OnThemeSaved { get; set; }
+    /// <summary>Raised with the id of a deleted theme.</summary>
+    [Parameter] public EventCallback<string> OnThemeDeleted { get; set; }
+
+    private bool EditingDark => draft!.Modes switch { WorkspaceThemeModes.Dark => true, WorkspaceThemeModes.Light => false, _ => editMode == "dark" };
+    private PaletteDraft EditingPalette => EditingDark ? draft!.Dark : draft!.Light;
+
+    protected override void OnInitialized() => Themes.Changed += OnThemesChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await Themes.LoadAsync();
+    }
+
+    private void OnThemesChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private static string ModeLabel(WorkspaceThemeModes modes) => modes switch
+    {
+        WorkspaceThemeModes.Light => "Light only",
+        WorkspaceThemeModes.Dark => "Dark only",
+        _ => "Light and dark",
+    };
+
+    private IEnumerable<(string Mode, PaletteDraft Palette)> SupportedPalettes()
+    {
+        if (draft!.Modes.HasFlag(WorkspaceThemeModes.Light)) yield return ("Light", draft.Light);
+        if (draft.Modes.HasFlag(WorkspaceThemeModes.Dark)) yield return ("Dark", draft.Dark);
+    }
+
+    private void NewTheme() => Open(Themes.CreateDraft(Themes.DefaultTheme, "New theme"), isNewTheme: true);
+    private void Duplicate(WorkspaceTheme theme) => Open(Themes.CreateDraft(theme), isNewTheme: true);
+    private void Edit(WorkspaceTheme theme) => Open(Themes.CreateDraft(theme) with { Id = theme.Id, Name = theme.Name }, isNewTheme: false, theme.Name);
+
+    private void Open(WorkspaceTheme theme, bool isNewTheme, string? name = null)
+    {
+        draft = ThemeDraft.From(theme);
+        isNew = isNewTheme;
+        originalName = name ?? theme.Name;
+        editMode = theme.Modes == WorkspaceThemeModes.Dark ? "dark" : "light";
+        errors = [];
+        status = null;
+        confirmDeleteId = null;
+        SyncPreview();
+    }
+
+    private void OnModesChanged()
+    {
+        if (draft!.Modes == WorkspaceThemeModes.Dark) editMode = "dark";
+        else if (draft.Modes == WorkspaceThemeModes.Light) editMode = "light";
+        OnDraftChanged();
+    }
+
+    private void OnDraftChanged()
+    {
+        if (livePreview) SyncPreview();
+    }
+
+    private void SyncPreview()
+    {
+        if (livePreview && draft is not null) { Themes.SetPreview(draft.ToTheme()); previewOwned = true; }
+        else ClearPreview();
+    }
+
+    private void ClearPreview()
+    {
+        if (!previewOwned) return;
+        previewOwned = false;
+        Themes.SetPreview(null);
+    }
+
+    private void CancelEdit()
+    {
+        draft = null;
+        errors = [];
+        ClearPreview();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (draft is null || saving) return;
+        var theme = draft.ToTheme();
+        errors = WorkspaceThemeValidator.Validate(WorkspaceThemeValidator.Normalize(theme));
+        if (errors.Count > 0) return;
+        saving = true;
+        status = null;
+        WorkspaceTheme saved;
+        try
+        {
+            saved = await Themes.SaveThemeAsync(theme);
+        }
+        catch (WorkspaceThemeValidationException ex) { errors = ex.Errors; return; }
+        catch (Exception) { errors = ["The theme could not be saved. Your changes are still here; try again."]; return; }
+        finally { saving = false; }
+        var created = isNew;
+        draft = null;
+        ClearPreview();
+        status = (MessageBarIntent.Success, created ? "Theme created" : "Theme saved",
+            created ? $"{saved.Name} is ready. Select Apply to use it." : saved.Id == Themes.ActiveTheme.Id ? $"{saved.Name} is updated and applied." : $"{saved.Name} is updated.");
+        await OnThemeSaved.InvokeAsync(saved);
+    }
+
+    private async Task ApplyAsync(WorkspaceTheme theme)
+    {
+        busyId = theme.Id;
+        status = null;
+        try { await Themes.SetActiveThemeAsync(theme.Id); }
+        catch (Exception)
+        {
+            status = Themes.ActiveTheme.Id == theme.Id
+                ? (MessageBarIntent.Warning, "Theme applied", "It could not be saved, so it may reset when you reload.")
+                : (MessageBarIntent.Error, "Theme not applied", "The theme is no longer available.");
+        }
+        finally { busyId = null; }
+    }
+
+    private async Task DeleteAsync(WorkspaceTheme theme)
+    {
+        busyId = theme.Id;
+        status = null;
+        try
+        {
+            await Themes.DeleteThemeAsync(theme.Id);
+        }
+        catch (Exception)
+        {
+            status = (MessageBarIntent.Error, "Theme not deleted", $"{theme.Name} could not be deleted. Try again.");
+            return;
+        }
+        finally { busyId = null; confirmDeleteId = null; }
+        if (draft?.Id == theme.Id) CancelEdit();
+        status = (MessageBarIntent.Success, "Theme deleted", $"{theme.Name} was removed.");
+        await OnThemeDeleted.InvokeAsync(theme.Id);
+    }
+
+    // Inline styles only receive validated colours (invalid input falls back to transparent), so user input cannot inject CSS.
+    private static string C(string? color) => WorkspaceThemeColor.Normalize(color) ?? "transparent";
+    private static string A(string? color, int opacity) => WorkspaceThemeColor.WithOpacity(color, opacity) ?? "transparent";
+
+    private static string SwatchStyle(WorkspaceThemePalette p) =>
+        $"--s-bg:{C(p.Background)};--s-a:{C(p.Accent)};--s-a2:{C(p.Accent2)};--s-g1:{C(p.Glow1)};--s-g2:{C(p.Glow2)}";
+
+    private string PreviewStyle(PaletteDraft p) =>
+        $"--p-bg:{C(p.Background)};--p-surface:{A(p.Surface, p.SurfaceOpacity)};--p-ink:{C(p.Ink)};--p-muted:{C(p.Muted)};--p-accent:{C(p.Accent)};--p-accent-2:{C(p.Accent2)};" +
+        $"--p-brand:{C(p.UseBrand ? p.Brand : p.Accent)};--p-g1:{A(p.Glow1, p.GlowOpacity)};--p-g2:{A(p.Glow2, p.GlowOpacity)};--p-g3:{A(p.Glow3, p.GlowOpacity)};--p-g4:{A(p.Glow4, p.GlowOpacity)};" +
+        $"--p-radius:{Math.Clamp(draft!.Radius, 0, WorkspaceThemeValidator.MaxRadius)}px;--p-blur:{Math.Clamp(draft.Blur, 0, WorkspaceThemeValidator.MaxBlur)}px";
+
+    private RenderFragment PaletteFields(PaletteDraft p, string mode) =>@<div class="fw-theme-palette">
+        <fieldset class="fw-theme-group">
+            <legend>@mode surfaces</legend>
+            <div class="fw-theme-fields">
+                <FluentColorPickerInput Label="Background" View="ColorPickerView.HsvSquare" @bind-Value="p.Background" @bind-Value:after="OnDraftChanged" />
+                <FluentColorPickerInput Label="Card surface" View="ColorPickerView.HsvSquare" @bind-Value="p.Surface" @bind-Value:after="OnDraftChanged" />
+                <FluentSlider TValue="int" @bind-Value="p.SurfaceOpacity" @bind-Value:after="OnDraftChanged" Min="0" Max="100" Step="5" Label="@($"Card opacity ({p.SurfaceOpacity}%)")" />
+            </div>
+        </fieldset>
+        <fieldset class="fw-theme-group">
+            <legend>@mode text and accents</legend>
+            <div class="fw-theme-fields">
+                <FluentColorPickerInput Label="Text" View="ColorPickerView.HsvSquare" @bind-Value="p.Ink" @bind-Value:after="OnDraftChanged" />
+                <FluentColorPickerInput Label="Muted text" View="ColorPickerView.HsvSquare" @bind-Value="p.Muted" @bind-Value:after="OnDraftChanged" />
+                <FluentColorPickerInput Label="Accent" View="ColorPickerView.HsvSquare" @bind-Value="p.Accent" @bind-Value:after="OnDraftChanged" />
+                <FluentColorPickerInput Label="Secondary accent" View="ColorPickerView.HsvSquare" @bind-Value="p.Accent2" @bind-Value:after="OnDraftChanged" />
+                <FluentSwitch @bind-Value="p.UseBrand" @bind-Value:after="OnBrandToggled" Label="Theme Fluent controls" />
+                @if (p.UseBrand) { <FluentColorPickerInput Label="Control brand colour" View="ColorPickerView.HsvSquare" @bind-Value="p.Brand" @bind-Value:after="OnDraftChanged" /> }
+            </div>
+        </fieldset>
+        <fieldset class="fw-theme-group">
+            <legend>@mode ambient glow</legend>
+            <div class="fw-theme-fields">
+                <FluentColorPickerInput Label="Glow 1" View="ColorPickerView.HsvSquare" @bind-Value="p.Glow1" @bind-Value:after="OnDraftChanged" />
+                <FluentColorPickerInput Label="Glow 2" View="ColorPickerView.HsvSquare" @bind-Value="p.Glow2" @bind-Value:after="OnDraftChanged" />
+                <FluentColorPickerInput Label="Glow 3" View="ColorPickerView.HsvSquare" @bind-Value="p.Glow3" @bind-Value:after="OnDraftChanged" />
+                <FluentColorPickerInput Label="Glow 4" View="ColorPickerView.HsvSquare" @bind-Value="p.Glow4" @bind-Value:after="OnDraftChanged" />
+                <FluentSlider TValue="int" @bind-Value="p.GlowOpacity" @bind-Value:after="OnDraftChanged" Min="0" Max="100" Step="5" Label="@($"Glow strength ({p.GlowOpacity}%)")" />
+            </div>
+        </fieldset>
+    </div>;
+
+    private void OnBrandToggled()
+    {
+        var p = EditingPalette;
+        if (p.UseBrand && !WorkspaceThemeColor.IsValid(p.Brand)) p.Brand = p.Accent;
+        OnDraftChanged();
+    }
+
+    public void Dispose()
+    {
+        Themes.Changed -= OnThemesChanged;
+        ClearPreview();
+    }
+
+    private sealed class ThemeDraft
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public WorkspaceThemeModes Modes { get; set; }
+        public int Radius { get; set; }
+        public int Blur { get; set; }
+        public PaletteDraft Light { get; set; } = null!;
+        public PaletteDraft Dark { get; set; } = null!;
+
+        public static ThemeDraft From(WorkspaceTheme t) => new()
+        {
+            Id = t.Id, Name = t.Name, Modes = t.Modes, Radius = t.Radius, Blur = t.Blur,
+            Light = PaletteDraft.From(t.Light ?? WorkspaceThemes.Aurora.Light!),
+            Dark = PaletteDraft.From(t.Dark ?? WorkspaceThemes.Aurora.Dark!),
+        };
+
+        public WorkspaceTheme ToTheme() => new()
+        {
+            Id = Id, Name = Name, Modes = Modes, Radius = Radius, Blur = Blur,
+            Light = Modes.HasFlag(WorkspaceThemeModes.Light) ? Light.ToPalette() : null,
+            Dark = Modes.HasFlag(WorkspaceThemeModes.Dark) ? Dark.ToPalette() : null,
+        };
+    }
+
+    private sealed class PaletteDraft
+    {
+        public string Background { get; set; } = "";
+        public string Surface { get; set; } = "";
+        public int SurfaceOpacity { get; set; }
+        public string Ink { get; set; } = "";
+        public string Muted { get; set; } = "";
+        public string Accent { get; set; } = "";
+        public string Accent2 { get; set; } = "";
+        public bool UseBrand { get; set; }
+        public string Brand { get; set; } = "";
+        public string Glow1 { get; set; } = "";
+        public string Glow2 { get; set; } = "";
+        public string Glow3 { get; set; } = "";
+        public string Glow4 { get; set; } = "";
+        public int GlowOpacity { get; set; }
+
+        public static PaletteDraft From(WorkspaceThemePalette p) => new()
+        {
+            Background = p.Background, Surface = p.Surface, SurfaceOpacity = p.SurfaceOpacity, Ink = p.Ink, Muted = p.Muted,
+            Accent = p.Accent, Accent2 = p.Accent2, UseBrand = p.Brand is not null, Brand = p.Brand ?? "",
+            Glow1 = p.Glow1, Glow2 = p.Glow2, Glow3 = p.Glow3, Glow4 = p.Glow4, GlowOpacity = p.GlowOpacity,
+        };
+
+        public WorkspaceThemePalette ToPalette() => new()
+        {
+            Background = Background, Surface = Surface, SurfaceOpacity = SurfaceOpacity, Ink = Ink, Muted = Muted,
+            Accent = Accent, Accent2 = Accent2, Brand = UseBrand ? Brand : null,
+            Glow1 = Glow1, Glow2 = Glow2, Glow3 = Glow3, Glow4 = Glow4, GlowOpacity = GlowOpacity,
+        };
+    }
+}

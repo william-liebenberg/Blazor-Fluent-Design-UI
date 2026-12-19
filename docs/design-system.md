@@ -17,11 +17,14 @@ Motion is fast and springy ("woosh"): cards and rows slide/scale in with a short
 | `--fw-radius` | 18px |
 | `--fw-blur` | 24px |
 | `--fw-sidebar-width` | 236px |
-| `--ink` / `--muted` | theme-specific foregrounds; internal tokens (light #1f2640 / #4a536d; dark #eef0ff / #b4bdd8) |
+| `--fw-background` | page base colour under the glows; light #eef0fa; dark #0a0f1f |
+| `--fw-ink` / `--fw-muted` | primary / secondary text; light #1f2640 / #4a536d; dark #eef0ff / #b4bdd8 (feed the internal `--ink` / `--muted`) |
 | `--border` / `--track` / `--hover` / `--sheen` / `--highlight` / `--shadow` | internal semantic tokens |
 | `--fw-i`, `--fw-bar`, `--fw-row`, `--fw-mx`, `--fw-my` | internal motion/pointer variables set by components and JS; do not set |
 
-Light base #eef0fa, dark base #0a0f1f, each overlaid by the four glow tokens (glow colours cross-fade on theme change). Light glows must stay pastel (relative luminance ≥ ~0.6) so muted text keeps 4.5:1 over glass. Use Segoe UI Variable, Segoe UI, system-ui. Existing spacing: shell 20px padding, 24px gap; cards 22px padding, grid 16px gap; h1 26–42px, h2 17px, metrics 36px, muted text 13px. Prefer existing values; extend tokens centrally only when needed. Public overrides belong in host CSS loaded after library CSS, scoped to `.workspace`. Native Fluent accent is separate; use supported Fluent design tokens (for example `--colorBrandBackground` set on `.workspace`, see `docs/components.md`). Do not assume workspace accent changes native controls.
+The active `WorkspaceTheme` sets the public `--fw-*` colour, radius and blur tokens for the current mode (and Fluent brand tokens when its palette has a `Brand`) at zero specificity; host CSS on `.workspace` still overrides them. Without a theme the defaults above apply. Themes and their editor are documented in `docs/components.md`; custom palettes should keep the editor's contrast checks passing.
+
+Light base #eef0fa, dark base #0a0f1f, each overlaid by the four glow tokens (glow colours cross-fade on theme change). Light glows must stay pastel (relative luminance ≥ ~0.6) so muted text keeps 4.5:1 over glass. Use Segoe UI Variable, Segoe UI, system-ui. Existing spacing: shell 20px padding, 24px gap; cards 22px padding, grid 16px gap; h1 26–42px, h2 17px, metrics 36px, muted text 13px. Prefer existing values; extend tokens centrally only when needed. Public overrides belong in host CSS loaded after library CSS, scoped to `.workspace`. Native Fluent accent is separate; themes derive it from their `Brand` colour, otherwise use supported Fluent design tokens (for example `--colorBrandBackground` set on `.workspace`, see `docs/components.md`). Do not assume workspace accent changes native controls.
 
 ## Composition
 Use WorkspaceShell once per app layout, PageHeader for page hierarchy, GlassCard for sections, MetricCard for KPIs, ProgressCard for bounded percentages, BarChartCard for nonnegative activity values. See actual component parameters in `docs/components.md`. Use `.metrics`, `.dashboard-grid`, `.wide` for existing dashboard layout. Keep new CSS scoped to `.workspace` or isolated component styles; avoid new global selectors and !important. Do not copy CSS into every consumer. Preserve existing static asset URLs.
