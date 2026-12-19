@@ -40,7 +40,8 @@ builder.Services.AddFluentWorkspace(themes =>
 ```
   Custom themes and the selected theme are saved as JSON in browser localStorage by `BrowserWorkspaceThemeStore` (theme colours only; no personal data). To store them per user on the server, register your own scoped `IWorkspaceThemeStore` before `AddFluentWorkspace` (it is registered with `TryAdd`); enforce authorization in your store. Configured themes are validated at startup (invalid values or duplicate ids throw).
 - **Rendering and security:** the shell emits a `<style>` block scoped to its instance with `:where(...)` (zero specificity), so host CSS overrides below still win. Only validated hex colours and clamped integers are written, so theme data cannot inject CSS.
-- **Native Fluent controls:** when a palette sets `Brand`, the shell derives Fluent brand tokens (`--colorBrandBackground`, hover/pressed, `--colorBrandForeground1`, links, compound brand and strokes) for that mode, scoped to `.workspace`. Without `Brand`, Fluent's defaults remain.
+- **Native Fluent controls:** when a palette sets `Brand`, the shell derives Fluent brand tokens (`--colorBrandBackground`, hover/pressed, `--colorBrandForeground1`, links, compound brand and strokes) for that mode, scoped to `.workspace`. Without `Brand`, Fluent's defaults remain. Independently of `Brand`, workspace.css maps Fluent's neutral and subtle tokens (`--colorNeutralBackground1*`, `--colorNeutralBackground2`, `--colorSubtleBackground*`, `--colorNeutralForeground1–4`, `--colorNeutralStroke1/2`, `--colorNeutralStrokeAccessible*`, disabled tokens, `--borderRadiusMedium`) onto the workspace ink, muted, accent, background and radius. Default, outline and subtle buttons, selects/dropdowns, inputs and checkboxes therefore use tinted translucent fills and accent hovers in both modes. Listboxes, menus, tooltips and dialogs get a near-opaque blurred surface.
+- **Scrollbars:** `.workspace` sets `color-scheme` and an inherited `scrollbar-color` (accent-tinted thumb, clear track), so the calendar, heatmap, sidebar and any other scroller inside the workspace, including Fluent shadow DOM, follow the theme. Inner scrollers are thin. Browsers without `scrollbar-color` get an equivalent `::-webkit-scrollbar` style. The shell also emits `:where(html:has(.workspace.<scope>)){color-scheme;scrollbar-color}` from the active palette for the page scrollbar. Because that rule is computed from the theme, host `--fw-accent` overrides do not reach the page scrollbar; override it with `html { scrollbar-color: … }`.
 - **Limitation:** saved themes load after the interactive circuit starts, so prerendered HTML uses the default theme and switches once loaded (the same brief flash as the existing light/dark preference).
 
 ## Charts
@@ -119,12 +120,14 @@ Load host CSS after the library stylesheet. Public override tokens inherit into 
   --fw-radius: 12px;
   --fw-blur: 18px;
   --fw-sidebar-width: 250px;
+  --fw-scrollbar-thumb: #0078d4aa; /* default: accent/muted mix */
+  --fw-scrollbar-track: transparent;
   --fw-glow-1: #bcd7ff;
   --fw-ambient-motion: paused; /* stop background drift, e.g. on low-power devices */
 }
 .workspace.dark { --fw-surface: #202b3cdd; --fw-glow-1: #1f5fbf99; }
 ```
-These tokens style the workspace surfaces, not the native Fluent control accent. Themes set Fluent brand tokens from `Brand` (see Themes); to override them in CSS, set Fluent UI design tokens on `.workspace`, for example:
+These tokens style the workspace surfaces and the neutral parts of native controls (fills, hovers, strokes, corners), not the native Fluent brand accent. Themes set Fluent brand tokens from `Brand` (see Themes); to override them in CSS, set Fluent UI design tokens on `.workspace`, for example:
 ```css
 .workspace { --colorBrandBackground: #6d5dfc; --colorBrandBackgroundHover: #5d4dea; --colorBrandBackgroundPressed: #4e3fd6; --colorBrandForeground1: #5a4ae3; --colorCompoundBrandBackground: #6d5dfc; --colorCompoundBrandStroke: #6d5dfc; }
 ```

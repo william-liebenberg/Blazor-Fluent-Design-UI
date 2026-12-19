@@ -38,7 +38,8 @@
     private readonly string scope = "fw-ts-" + Guid.NewGuid().ToString("N")[..8];
     // Single-mode themes force their mode; otherwise the user's light/dark preference applies.
     private bool dark => Themes.EffectiveTheme.ResolveDark(prefersDark);
-    private string ThemeCss => $":where(.workspace.{scope}){{{WorkspaceThemeCss.Declarations(Themes.EffectiveTheme, dark)}}}";
+    // The second rule themes the page (viewport) scrollbar, which belongs to the root element rather than the workspace.
+    private string ThemeCss => $":where(.workspace.{scope}){{{WorkspaceThemeCss.Declarations(Themes.EffectiveTheme, dark)}}}:where(html:has(.workspace.{scope})){{{WorkspaceThemeCss.RootDeclarations(Themes.EffectiveTheme, dark)}}}";
     // Entrance motion is enabled for static SSR, or once interactive rendering has replaced the prerendered DOM.
     private bool MotionEnabled => interactiveReady || (!RendererInfo.IsInteractive && AssignedRenderMode is null);
     private string query = "";

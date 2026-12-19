@@ -244,6 +244,41 @@ body:has(.workspace){height:auto;overflow:visible}
 .workspace .fw-cal-details-text{margin:0;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
 .workspace .fw-cal-details-actions{display:flex;flex-wrap:wrap;gap:8px}
 
+/* Native Fluent controls follow the workspace theme through Fluent's public design tokens, which inherit into their shadow DOM.
+   Brand tokens come from the theme's Brand colour (shell style block); these cover neutral/subtle fills, text, strokes and corners.
+   Fills stay slightly translucent so controls sit on the glass; popups are near-opaque and blurred for legibility. */
+.workspace{color-scheme:light;--fw-ctl-accent:var(--fw-accent,var(--accent));
+--colorNeutralForeground1:var(--ink);--colorNeutralForeground1Hover:var(--ink);--colorNeutralForeground1Pressed:var(--ink);--colorNeutralForeground1Selected:var(--ink);
+--colorNeutralForeground2:var(--ink);--colorNeutralForeground2Hover:var(--ink);--colorNeutralForeground2Pressed:var(--ink);--colorNeutralForeground2Selected:var(--ink);
+--colorNeutralForeground3:var(--muted);--colorNeutralForeground3Hover:var(--ink);--colorNeutralForeground3Pressed:var(--ink);--colorNeutralForeground3Selected:var(--ink);--colorNeutralForeground4:var(--muted);
+--colorNeutralBackground1:color-mix(in srgb,#fff 88%,var(--fw-ctl-accent) 4%);--colorNeutralBackground1Hover:color-mix(in srgb,#fff 82%,var(--fw-ctl-accent) 12%);--colorNeutralBackground1Pressed:color-mix(in srgb,#fff 74%,var(--fw-ctl-accent) 20%);--colorNeutralBackground1Selected:color-mix(in srgb,#fff 78%,var(--fw-ctl-accent) 16%);
+--colorNeutralBackground2:color-mix(in srgb,#fff 70%,var(--fw-ctl-accent) 4%);
+--colorSubtleBackgroundHover:color-mix(in srgb,var(--fw-ctl-accent) 12%,transparent);--colorSubtleBackgroundPressed:color-mix(in srgb,var(--fw-ctl-accent) 20%,transparent);--colorSubtleBackgroundSelected:color-mix(in srgb,var(--fw-ctl-accent) 16%,transparent);
+--colorNeutralStroke1:color-mix(in srgb,var(--ink) 16%,transparent);--colorNeutralStroke1Hover:color-mix(in srgb,var(--fw-ctl-accent) 45%,transparent);--colorNeutralStroke1Pressed:color-mix(in srgb,var(--fw-ctl-accent) 60%,transparent);--colorNeutralStroke2:color-mix(in srgb,var(--ink) 10%,transparent);
+--colorNeutralStrokeAccessible:var(--muted);--colorNeutralStrokeAccessibleHover:color-mix(in srgb,var(--muted) 50%,var(--ink));--colorNeutralStrokeAccessiblePressed:var(--ink);
+--colorNeutralBackgroundDisabled:color-mix(in srgb,var(--ink) 6%,transparent);--colorNeutralStrokeDisabled:color-mix(in srgb,var(--ink) 12%,transparent);--colorNeutralForegroundDisabled:color-mix(in srgb,var(--muted) 65%,transparent);
+--borderRadiusMedium:min(calc(var(--fw-radius,18px) * .45),10px);
+--fw-popup:color-mix(in srgb,#fff 94%,var(--fw-ctl-accent) 3%)}
+.workspace.dark{color-scheme:dark;
+--colorNeutralBackground1:color-mix(in srgb,var(--fw-background,#0a0f1f) 76%,var(--ink) 12%);--colorNeutralBackground1Hover:color-mix(in srgb,var(--fw-background,#0a0f1f) 66%,var(--fw-ctl-accent) 24%);--colorNeutralBackground1Pressed:color-mix(in srgb,var(--fw-background,#0a0f1f) 74%,var(--fw-ctl-accent) 16%);--colorNeutralBackground1Selected:color-mix(in srgb,var(--fw-background,#0a0f1f) 70%,var(--fw-ctl-accent) 20%);
+--colorNeutralBackground2:color-mix(in srgb,var(--fw-background,#0a0f1f) 70%,var(--ink) 6%);
+--colorSubtleBackgroundHover:color-mix(in srgb,var(--fw-ctl-accent) 18%,transparent);--colorSubtleBackgroundPressed:color-mix(in srgb,var(--fw-ctl-accent) 26%,transparent);--colorSubtleBackgroundSelected:color-mix(in srgb,var(--fw-ctl-accent) 22%,transparent);
+--fw-popup:color-mix(in srgb,var(--fw-background,#0a0f1f) 86%,var(--ink) 10%)}
+.workspace :is(fluent-listbox,fluent-menu-list,fluent-tooltip,fluent-dialog){--colorNeutralBackground1:var(--fw-popup)}
+.workspace :is(fluent-listbox,fluent-menu-list){-webkit-backdrop-filter:blur(var(--fw-blur,24px)) saturate(180%);backdrop-filter:blur(var(--fw-blur,24px)) saturate(180%)}
+
+/* Scrollbars: accent-tinted thumb on a clear track. scrollbar-color inherits, so every scroller inside the workspace (including Fluent
+   shadow DOM) follows the theme; the shell themes the page scrollbar on the root. Override with --fw-scrollbar-thumb/--fw-scrollbar-track. */
+.workspace{--fw-sb-thumb:var(--fw-scrollbar-thumb,color-mix(in srgb,var(--fw-accent,var(--accent)) 60%,var(--muted)));--fw-sb-track:var(--fw-scrollbar-track,transparent);scrollbar-color:var(--fw-sb-thumb) var(--fw-sb-track)}
+.workspace :is(.fw-cal-scroll,.fw-heatmap-scroll,.sidebar nav){scrollbar-width:thin}
+@supports not (scrollbar-color:auto){
+.workspace ::-webkit-scrollbar{width:12px;height:12px}
+.workspace :is(.fw-cal-scroll,.fw-heatmap-scroll,.sidebar nav)::-webkit-scrollbar{width:8px;height:8px}
+.workspace ::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:999px;background:var(--fw-sb-thumb) padding-box}
+.workspace :is(.fw-cal-scroll,.fw-heatmap-scroll,.sidebar nav)::-webkit-scrollbar-thumb{border-width:2px}
+.workspace ::-webkit-scrollbar-track,.workspace ::-webkit-scrollbar-corner{background:var(--fw-sb-track)}
+}
+
 /* Top bar actions, ThemePicker and ThemeEditor */
 .workspace .topbar{flex-wrap:wrap}
 .workspace .topbar-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;min-width:0}

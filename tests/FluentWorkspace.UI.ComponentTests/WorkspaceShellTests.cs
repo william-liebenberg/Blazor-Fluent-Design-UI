@@ -45,6 +45,7 @@ public class WorkspaceShellTests : WorkspaceTestContext
         Assert.Contains("light", workspace.ClassList);
         Assert.StartsWith($":where(.workspace.{scope}){{", ThemeCss(cut));
         Assert.Contains($"--fw-accent:{WorkspaceThemes.Aurora.Light!.Accent};", ThemeCss(cut));
+        Assert.Contains($":where(html:has(.workspace.{scope})){{color-scheme:light;scrollbar-color:", ThemeCss(cut));
     }
 
     [Theory]
@@ -71,6 +72,7 @@ public class WorkspaceShellTests : WorkspaceTestContext
 
         Assert.Contains("dark", cut.Find(".workspace").ClassList);
         Assert.Contains($"--fw-accent:{WorkspaceThemes.Aurora.Dark!.Accent};", ThemeCss(cut));
+        Assert.Contains("color-scheme:dark;", ThemeCss(cut));
         Assert.True(HasButton(cut, "Switch to light mode"));
     }
 

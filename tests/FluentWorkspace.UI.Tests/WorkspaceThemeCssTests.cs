@@ -73,6 +73,27 @@ public class WorkspaceThemeCssTests
         Assert.DoesNotContain("<", css);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Root_declarations_set_the_colour_scheme_and_an_accent_tinted_page_scrollbar(bool dark)
+    {
+        var palette = WorkspaceThemes.Aurora.PaletteFor(dark)!;
+
+        var css = WorkspaceThemeCss.RootDeclarations(WorkspaceThemes.Aurora, dark);
+
+        Assert.Equal($"color-scheme:{(dark ? "dark" : "light")};scrollbar-color:{WorkspaceThemeColor.Mix(palette.Accent, palette.Muted, .4)} {WorkspaceThemeColor.Normalize(palette.Background)};", css);
+    }
+
+    [Fact]
+    public void Root_declarations_keep_only_the_colour_scheme_without_a_valid_palette()
+    {
+        var invalid = WorkspaceThemes.Aurora with { Light = WorkspaceThemes.Aurora.Light! with { Accent = "red;}html{display:none" } };
+
+        Assert.Equal("color-scheme:dark;", WorkspaceThemeCss.RootDeclarations(WorkspaceThemes.Daylight, dark: true));
+        Assert.Equal("color-scheme:light;", WorkspaceThemeCss.RootDeclarations(invalid, dark: false));
+    }
+
     public static TheoryData<string, bool> PresetModes =>
         [.. WorkspaceThemes.All.SelectMany(t => new[] { (t.Id, false), (t.Id, true) })];
 
@@ -80,7 +101,8 @@ public class WorkspaceThemeCssTests
     [MemberData(nameof(PresetModes))]
     public void Declarations_contain_no_characters_needing_html_or_css_escaping(string id, bool dark)
     {
-        var css = WorkspaceThemeCss.Declarations(WorkspaceThemes.All.Single(t => t.Id == id), dark);
+        var css = WorkspaceThemeCss.Declarations(WorkspaceThemes.All.Single(t => t.Id == id), dark)
+            + WorkspaceThemeCss.RootDeclarations(WorkspaceThemes.All.Single(t => t.Id == id), dark);
 
         Assert.DoesNotMatch("[\"'<>&{}\\\\]", css);
     }

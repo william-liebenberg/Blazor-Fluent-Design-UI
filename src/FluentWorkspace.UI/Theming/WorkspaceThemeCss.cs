@@ -54,5 +54,18 @@ internal static class WorkspaceThemeCss
         return css.ToString();
     }
 
+    /// <summary>
+    /// Declarations for the document root, which owns the page scrollbar: the colour scheme and a scrollbar thumb tinted from the accent
+    /// (the same mix as the in-workspace scrollbars in workspace.css) over the theme background.
+    /// </summary>
+    public static string RootDeclarations(WorkspaceTheme theme, bool dark)
+    {
+        var css = dark ? "color-scheme:dark;" : "color-scheme:light;";
+        var p = theme.PaletteFor(dark);
+        var thumb = WorkspaceThemeColor.Mix(p?.Accent, p?.Muted, .4);
+        var track = WorkspaceThemeColor.Normalize(p?.Background);
+        return thumb is null || track is null ? css : $"{css}scrollbar-color:{thumb} {track};";
+    }
+
     private static string Px(int value, int max) => Math.Clamp(value, 0, max).ToString(CultureInfo.InvariantCulture) + "px";
 }
