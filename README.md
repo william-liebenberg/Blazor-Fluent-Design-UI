@@ -1,6 +1,38 @@
 # FluentWorkspace UI · 0.2.0
 A reusable Pane-inspired design system for Blazor, built on Microsoft Fluent UI. The demo targets .NET 11 Interactive Server. No business state or demo routes are included in the library.
 
+## Screenshots
+The full `/components` gallery with the built-in Aurora theme (click an image for full size):
+
+<table>
+  <tr>
+    <th>Light</th>
+    <th>Dark</th>
+  </tr>
+  <tr>
+    <td><a href="docs/images/components-light.webp"><img src="docs/images/components-light.webp" alt="FluentWorkspace component gallery in light mode: glass shell, metrics, charts, calendar and theme controls" width="420"></a></td>
+    <td><a href="docs/images/components-dark.webp"><img src="docs/images/components-dark.webp" alt="FluentWorkspace component gallery in dark mode: glass shell, metrics, charts, calendar and theme controls" width="420"></a></td>
+  </tr>
+</table>
+
+<details>
+<summary>Mobile (390px)</summary>
+
+<table>
+  <tr>
+    <th>Light</th>
+    <th>Dark</th>
+  </tr>
+  <tr>
+    <td><a href="docs/images/components-mobile-light.webp"><img src="docs/images/components-mobile-light.webp" alt="Component gallery at 390px wide in light mode with bottom navigation" width="240"></a></td>
+    <td><a href="docs/images/components-mobile-dark.webp"><img src="docs/images/components-mobile-dark.webp" alt="Component gallery at 390px wide in dark mode with bottom navigation" width="240"></a></td>
+  </tr>
+</table>
+
+</details>
+
+Regenerate with the demo running (Node 22+ and Microsoft Edge or Chrome; set `BROWSER_PATH` to choose a browser): `node scripts/capture-screenshots.mjs http://localhost:56292/`. Captures use reduced motion so animations show their final state; ambient glows and the sidebar are pinned to the 1440×900 or 390×844 viewport so the full-page image matches what users see while scrolling.
+
 ## Run the demo
 Install the .NET 11 SDK. From this directory:
 ```sh

@@ -10,5 +10,6 @@
 - Open command palette with Ctrl/Cmd+K, search, navigate and close with Escape.
 - Test keyboard navigation and contrast; improve dialog focus management before production.
 - Install packed library into a clean interactive Blazor host; verify CSS and JS static assets.
+- After visual changes, run the demo and regenerate the README screenshots with `node scripts/capture-screenshots.mjs http://localhost:56292/` (writes `docs/images/components-*.webp`); review them before committing.
 
 - Run `pwsh -NoProfile -File scripts/sync-agent-skills.ps1 -Check` after agent skill changes (PowerShell 7 required).
