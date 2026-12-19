@@ -3,7 +3,7 @@
 @inject WorkspaceState State
 <PageTitle>Projects · @State.Settings.WorkspaceName</PageTitle>
 <PageHeader Eyebrow="WORKSPACE" Title="Projects" Description="Track delivery health, ownership and open work. Sample data; changes reset when you reload.">
-    <Actions><FluentButton Appearance="Appearance.Accent" OnClick="ToggleForm">@(showForm ? "Close form" : "＋ New project")</FluentButton></Actions>
+    <Actions><FluentButton Appearance="ButtonAppearance.Primary" OnClick="ToggleForm">@(showForm ? "Close form" : "＋ New project")</FluentButton></Actions>
 </PageHeader>
 <div class="page-stack">
     <div class="metrics">
@@ -21,29 +21,26 @@
                 <DataAnnotationsValidator />
                 <div class="form-grid">
                     <div>
-                        <FluentTextField @bind-Value="draft.Name" Label="Project name" Required="true" Maxlength="60" />
-                        <FluentValidationMessage For="() => draft.Name" />
+                        <FluentTextInput @bind-Value="draft.Name" Label="Project name" Required="true" MaxLength="60" />
                     </div>
-                    <FluentSelect TOption="string" Label="Owner" Items="MemberNames" @bind-Value="draft.Owner" />
+                    <FluentSelect TOption="string" TValue="string" Label="Owner" Items="MemberNames" @bind-Value="draft.Owner" />
                     <div>
-                        <FluentDatePicker Label="Target date" @bind-Value="draft.Due" />
-                        <FluentValidationMessage For="() => draft.Due" />
+                        <FluentDatePicker TValue="DateTime?" Label="Target date" @bind-Value="draft.Due" />
                     </div>
                     <div class="span-all">
-                        <FluentTextArea @bind-Value="draft.Summary" Label="Summary" Rows="3" Maxlength="160" Resize="TextAreaResize.Vertical" />
-                        <FluentValidationMessage For="() => draft.Summary" />
+                        <FluentTextArea @bind-Value="draft.Summary" Label="Summary" MaxLength="160" Resize="TextAreaResize.Vertical" />
                     </div>
                 </div>
                 <div class="form-actions">
-                    <FluentButton Appearance="Appearance.Neutral" OnClick="ToggleForm">Cancel</FluentButton>
-                    <FluentButton Type="ButtonType.Submit" Appearance="Appearance.Accent">Create project</FluentButton>
+                    <FluentButton Appearance="ButtonAppearance.Default" OnClick="ToggleForm">Cancel</FluentButton>
+                    <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary">Create project</FluentButton>
                 </div>
             </EditForm>
         </GlassCard>
     }
 
     <div class="toolbar">
-        <FluentSelect TOption="string" Label="Status" Items="StatusFilters" @bind-Value="statusFilter" />
+        <FluentSelect TOption="string" TValue="string" Label="Status" Items="StatusFilters" @bind-Value="statusFilter" />
     </div>
 
     @if (Visible.Count == 0)
@@ -57,11 +54,11 @@
             {
                 <div id="@AnchorId(project)" @key="project">
                     <GlassCard Title="@project.Name" Class="project-card">
-                        <HeaderActions><FluentBadge Appearance="@(project.Status is ProjectStatus.AtRisk or ProjectStatus.Blocked ? Appearance.Accent : Appearance.Neutral)">@StatusLabel(project.Status)</FluentBadge></HeaderActions>
+                        <HeaderActions><FluentBadge Appearance="@(project.Status is ProjectStatus.AtRisk or ProjectStatus.Blocked ? BadgeAppearance.Filled : BadgeAppearance.Tint)" Color="@(project.Status is ProjectStatus.AtRisk or ProjectStatus.Blocked ? BadgeColor.Brand : BadgeColor.Informative)" Content="@StatusLabel(project.Status)" /></HeaderActions>
                         <ChildContent>
                             <p class="muted wrap-text">@project.Summary</p>
                             <div class="section-heading"><span>Progress</span><span class="muted">@project.Progress%</span></div>
-                            <FluentProgress Value="@project.Progress" Max="100" aria-label="@($"{project.Name} progress")" />
+                            <FluentProgressBar Value="@project.Progress" Max="100" aria-label="@($"{project.Name} progress")" />
                             <dl class="meta-list">
                                 <dt>Owner</dt><dd>@project.Owner</dd>
                                 <dt>Target</dt><dd>@project.Due.ToString("d MMM yyyy")</dd>

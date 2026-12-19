@@ -3,7 +3,7 @@
 @inject WorkspaceState State
 <PageTitle>Tasks · @State.Settings.WorkspaceName</PageTitle>
 <PageHeader Eyebrow="WORKSPACE" Title="Tasks" Description="Plan, assign and complete work across projects. Sample data; changes reset when you reload.">
-    <Actions><FluentButton Appearance="Appearance.Accent" OnClick="ToggleForm">@(showForm ? "Close form" : "＋ New task")</FluentButton></Actions>
+    <Actions><FluentButton Appearance="ButtonAppearance.Primary" OnClick="ToggleForm">@(showForm ? "Close form" : "＋ New task")</FluentButton></Actions>
 </PageHeader>
 <div class="page-stack">
     <div class="metrics">
@@ -13,7 +13,7 @@
     </div>
 
     <StatusMessage Value="status" OnDismiss="@(() => status = null)">
-        <Actions>@if (lastDeleted is not null) { <FluentButton Appearance="Appearance.Neutral" OnClick="UndoDelete">Undo</FluentButton> }</Actions>
+        <Actions>@if (lastDeleted is not null) { <FluentButton Appearance="ButtonAppearance.Default" OnClick="UndoDelete">Undo</FluentButton> }</Actions>
     </StatusMessage>
 
     @if (showForm)
@@ -23,20 +23,18 @@
                 <DataAnnotationsValidator />
                 <div class="form-grid">
                     <div class="span-all">
-                        <FluentTextField @bind-Value="draft.Name" Label="Task name" Required="true" Placeholder="What needs doing?" Maxlength="120" />
-                        <FluentValidationMessage For="() => draft.Name" />
+                        <FluentTextInput @bind-Value="draft.Name" Label="Task name" Required="true" Placeholder="What needs doing?" MaxLength="120" />
                     </div>
-                    <FluentSelect TOption="string" Label="Project" Items="ProjectNames" @bind-Value="draft.Project" />
-                    <FluentSelect TOption="string" Label="Assignee" Items="MemberNames" @bind-Value="draft.Assignee" />
-                    <FluentSelect TOption="string" Label="Priority" Items="PriorityNames" @bind-Value="draft.Priority" />
+                    <FluentSelect TOption="string" TValue="string" Label="Project" Items="ProjectNames" @bind-Value="draft.Project" />
+                    <FluentSelect TOption="string" TValue="string" Label="Assignee" Items="MemberNames" @bind-Value="draft.Assignee" />
+                    <FluentSelect TOption="string" TValue="string" Label="Priority" Items="PriorityNames" @bind-Value="draft.Priority" />
                     <div>
-                        <FluentDatePicker Label="Due date" @bind-Value="draft.Due" />
-                        <FluentValidationMessage For="() => draft.Due" />
+                        <FluentDatePicker TValue="DateTime?" Label="Due date" @bind-Value="draft.Due" />
                     </div>
                 </div>
                 <div class="form-actions">
-                    <FluentButton Appearance="Appearance.Neutral" OnClick="ToggleForm">Cancel</FluentButton>
-                    <FluentButton Type="ButtonType.Submit" Appearance="Appearance.Accent">Create task</FluentButton>
+                    <FluentButton Appearance="ButtonAppearance.Default" OnClick="ToggleForm">Cancel</FluentButton>
+                    <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary">Create task</FluentButton>
                 </div>
             </EditForm>
         </GlassCard>
@@ -46,23 +44,23 @@
         <HeaderActions><span class="muted">@Filtered.Count() of @State.Tasks.Count shown</span></HeaderActions>
         <ChildContent>
             <div class="toolbar" role="search" aria-label="Filter tasks">
-                <FluentTextField @bind-Value="search" Immediate="true" TextFieldType="TextFieldType.Search" Label="Search" Placeholder="Filter by task name" />
-                <FluentSelect TOption="string" Label="Status" Items="StatusFilters" @bind-Value="statusFilter" />
-                <FluentSelect TOption="string" Label="Project" Items="ProjectFilters" @bind-Value="projectFilter" />
+                <FluentTextInput @bind-Value="search" Immediate="true" TextInputType="TextInputType.Search" Label="Search" Placeholder="Filter by task name" />
+                <FluentSelect TOption="string" TValue="string" Label="Status" Items="StatusFilters" @bind-Value="statusFilter" />
+                <FluentSelect TOption="string" TValue="string" Label="Project" Items="ProjectFilters" @bind-Value="projectFilter" />
             </div>
             <div class="table-scroll">
                 <FluentDataGrid Items="Filtered" TGridItem="WorkItem" ShowHover="true" GridTemplateColumns="64px minmax(200px, 2fr) minmax(140px, 1fr) minmax(130px, 1fr) 120px minmax(150px, 1fr) 100px">
                     <ChildContent>
-                        <TemplateColumn Title="Done" Align="Align.Center">
-                            <FluentCheckbox Value="context.Done" ValueChanged="@((bool value) => SetDone(context, value))" aria-label="@($"Mark {context.Name} as {(context.Done ? "not done" : "done")}")" />
+                        <TemplateColumn Title="Done" Align="DataGridCellAlignment.Center">
+                            <FluentCheckbox Value="context.Done" ValueChanged="@((bool value) => SetDone(context, value))" AriaLabel="@($"Mark {context.Name} as {(context.Done ? "not done" : "done")}")" />
                         </TemplateColumn>
                         <TemplateColumn Title="Task" SortBy="byName"><span class="wrap-text @(context.Done ? "done" : "")">@context.Name</span></TemplateColumn>
                         <PropertyColumn Property="t => t.Project" Sortable="true" />
                         <PropertyColumn Property="t => t.Assignee" Sortable="true" />
-                        <TemplateColumn Title="Priority" SortBy="byPriority"><FluentBadge Appearance="@(context.Priority == TaskPriority.High ? Appearance.Accent : Appearance.Neutral)">@PriorityLabel(context.Priority)</FluentBadge></TemplateColumn>
+                        <TemplateColumn Title="Priority" SortBy="byPriority"><FluentBadge Appearance="@(context.Priority == TaskPriority.High ? BadgeAppearance.Filled : BadgeAppearance.Tint)" Color="@(context.Priority == TaskPriority.High ? BadgeColor.Brand : BadgeColor.Informative)" Content="@PriorityLabel(context.Priority)" /></TemplateColumn>
                         <TemplateColumn Title="Due" SortBy="byDue" IsDefaultSortColumn="true"><span class="due @(IsOverdue(context) ? "overdue" : "")">@State.DueLabel(context.Due)</span></TemplateColumn>
-                        <TemplateColumn Title="Actions" Align="Align.End">
-                            <FluentButton Appearance="Appearance.Stealth" OnClick="@(() => Delete(context))" aria-label="@($"Delete {context.Name}")">Delete</FluentButton>
+                        <TemplateColumn Title="Actions" Align="DataGridCellAlignment.End">
+                            <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="@(() => Delete(context))" aria-label="@($"Delete {context.Name}")">Delete</FluentButton>
                         </TemplateColumn>
                     </ChildContent>
                     <EmptyContent><p class="muted">@(State.Tasks.Count == 0 ? "No tasks yet. Create one to get started." : "No tasks match these filters.")</p></EmptyContent>

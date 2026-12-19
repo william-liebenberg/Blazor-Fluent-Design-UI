@@ -23,7 +23,7 @@
                 {
                     <div class="project-row">
                         <div class="section-heading"><span>@row.Name</span><span class="muted">@row.Done of @row.Total · @row.Percent%</span></div>
-                        <FluentProgress Value="@row.Percent" Max="100" aria-label="@($"{row.Name} task completion")" />
+                        <FluentProgressBar Value="@row.Percent" Max="100" aria-label="@($"{row.Name} task completion")" />
                     </div>
                 }
             }
@@ -37,10 +37,10 @@
                             <ChildContent>
                                 <PropertyColumn Property="r => r.Name" Title="Project" Sortable="true" />
                                 <PropertyColumn Property="r => r.Status" Title="Status" Sortable="true" />
-                                <PropertyColumn Property="r => r.Progress" Title="Delivery %" Sortable="true" Align="Align.End" />
-                                <PropertyColumn Property="r => r.Open" Title="Open" Sortable="true" Align="Align.End" />
-                                <PropertyColumn Property="r => r.Overdue" Title="Overdue" Sortable="true" Align="Align.End" />
-                                <PropertyColumn Property="r => r.Done" Title="Done" Sortable="true" Align="Align.End" />
+                                <PropertyColumn Property="r => r.Progress" Title="Delivery %" Sortable="true" Align="DataGridCellAlignment.End" />
+                                <PropertyColumn Property="r => r.Open" Title="Open" Sortable="true" Align="DataGridCellAlignment.End" />
+                                <PropertyColumn Property="r => r.Overdue" Title="Overdue" Sortable="true" Align="DataGridCellAlignment.End" />
+                                <PropertyColumn Property="r => r.Done" Title="Done" Sortable="true" Align="DataGridCellAlignment.End" />
                             </ChildContent>
                             <EmptyContent><p class="muted">No projects yet.</p></EmptyContent>
                         </FluentDataGrid>

@@ -5,10 +5,10 @@
 <PageHeader Eyebrow="WORKSPACE" Title="Calendar" Description="@($"Week of {WeekStart:d MMM} – {WeekStart.AddDays(6):d MMM yyyy}. Sample events; changes reset when you reload.")">
     <Actions>
         <div class="button-row">
-            <FluentButton Appearance="Appearance.Neutral" OnClick="@(() => weekOffset--)" aria-label="Previous week">‹ Previous</FluentButton>
-            <FluentButton Appearance="Appearance.Neutral" OnClick="@(() => weekOffset = 0)" Disabled="@(weekOffset == 0)">This week</FluentButton>
-            <FluentButton Appearance="Appearance.Neutral" OnClick="@(() => weekOffset++)" aria-label="Next week">Next ›</FluentButton>
-            <FluentButton Appearance="Appearance.Accent" OnClick="ToggleForm">@(showForm ? "Close form" : "＋ New event")</FluentButton>
+            <FluentButton Appearance="ButtonAppearance.Default" OnClick="@(() => weekOffset--)" aria-label="Previous week">‹ Previous</FluentButton>
+            <FluentButton Appearance="ButtonAppearance.Default" OnClick="@(() => weekOffset = 0)" Disabled="@(weekOffset == 0)">This week</FluentButton>
+            <FluentButton Appearance="ButtonAppearance.Default" OnClick="@(() => weekOffset++)" aria-label="Next week">Next ›</FluentButton>
+            <FluentButton Appearance="ButtonAppearance.Primary" OnClick="ToggleForm">@(showForm ? "Close form" : "＋ New event")</FluentButton>
         </div>
     </Actions>
 </PageHeader>
@@ -28,26 +28,22 @@
                 <DataAnnotationsValidator />
                 <div class="form-grid">
                     <div class="span-all">
-                        <FluentTextField @bind-Value="draft.Title" Label="Title" Required="true" Maxlength="80" />
-                        <FluentValidationMessage For="() => draft.Title" />
+                        <FluentTextInput @bind-Value="draft.Title" Label="Title" Required="true" MaxLength="80" />
                     </div>
                     <div>
-                        <FluentDatePicker Label="Date" @bind-Value="draft.Date" />
-                        <FluentValidationMessage For="() => draft.Date" />
+                        <FluentDatePicker TValue="DateTime?" Label="Date" @bind-Value="draft.Date" />
                     </div>
                     <div>
-                        <FluentTimePicker Label="Starts" @bind-Value="draft.Start" />
-                        <FluentValidationMessage For="() => draft.Start" />
+                        <FluentTimePicker TValue="DateTime?" Label="Starts" @bind-Value="draft.Start" />
                     </div>
                     <div>
-                        <FluentTimePicker Label="Ends" @bind-Value="draft.End" />
-                        <FluentValidationMessage For="() => draft.End" />
+                        <FluentTimePicker TValue="DateTime?" Label="Ends" @bind-Value="draft.End" />
                     </div>
-                    <FluentTextField @bind-Value="draft.Location" Label="Location" Placeholder="Teams, room or address" Maxlength="60" />
+                    <FluentTextInput @bind-Value="draft.Location" Label="Location" Placeholder="Teams, room or address" MaxLength="60" />
                 </div>
                 <div class="form-actions">
-                    <FluentButton Appearance="Appearance.Neutral" OnClick="ToggleForm">Cancel</FluentButton>
-                    <FluentButton Type="ButtonType.Submit" Appearance="Appearance.Accent">Add event</FluentButton>
+                    <FluentButton Appearance="ButtonAppearance.Default" OnClick="ToggleForm">Cancel</FluentButton>
+                    <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary">Add event</FluentButton>
                 </div>
             </EditForm>
         </GlassCard>
@@ -59,7 +55,7 @@
             var events = WeekEvents.Where(e => e.Date == day).OrderBy(e => e.Start).ToList();
             var tasks = WeekTasks.Where(t => t.Due == day).OrderBy(t => t.Done).ToList();
             <GlassCard Title="@day.ToString("dddd d MMM")" Class="@(day == State.Today ? "today" : null)">
-                <HeaderActions>@if (day == State.Today) { <FluentBadge Appearance="Appearance.Accent">Today</FluentBadge> }</HeaderActions>
+                <HeaderActions>@if (day == State.Today) { <FluentBadge Appearance="BadgeAppearance.Filled" Color="BadgeColor.Brand" Content="Today" /> }</HeaderActions>
                 <ChildContent>
                     @if (events.Count == 0 && tasks.Count == 0)
                     {

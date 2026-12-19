@@ -1,11 +1,11 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
-<FluentDesignTheme Mode="@(dark ? DesignThemeModes.Dark : DesignThemeModes.Light)" />
-<div class="workspace @(dark ? "dark" : "light") @(collapsed ? "collapsed" : "")">
+@inject IThemeService ThemeService
+<div class="workspace @(dark ? "dark" : "light") @(collapsed ? "collapsed" : "") @(MotionEnabled ? "fw-motion" : "")">
     <aside class="sidebar glass">
         <div class="brand"><span class="brand-mark">◈</span><span class="nav-label">@Brand</span></div>
-        <FluentButton Appearance="Appearance.Stealth" OnClick="@(() => collapsed = !collapsed)" aria-label="Toggle sidebar">☰</FluentButton>
+        <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="@(() => collapsed = !collapsed)" aria-label="Toggle sidebar">☰</FluentButton>
         <nav aria-label="Main navigation">
             @foreach(var item in Links)
             {
@@ -13,24 +13,26 @@
             }
         </nav>
         @if (PinnedContent is not null) { <div class="pinned nav-label">@PinnedContent</div> }
-        <div class="profile"><FluentPersona Name="@UserName" /><span class="nav-label muted">Workspace member</span></div>
+        <div class="profile"><div class="profile-identity"><FluentAvatar Name="@UserName" Size="AvatarSize.Size32" /><span class="nav-label">@UserName</span></div><span class="nav-label muted">Workspace member</span></div>
     </aside>
     <main class="main-area">
-        <header class="topbar"><FluentButton Appearance="Appearance.Neutral" OnClick="OpenSearch">⌕ Search · Ctrl+K</FluentButton><FluentButton Appearance="Appearance.Stealth" OnClick="ToggleTheme" aria-label="Toggle theme">@(dark ? "☀ Light" : "☾ Dark")</FluentButton></header>
+        <header class="topbar"><FluentButton Appearance="ButtonAppearance.Default" OnClick="OpenSearch">⌕ Search · Ctrl+K</FluentButton><FluentButton Appearance="ButtonAppearance.Subtle" OnClick="ToggleTheme" aria-label="Toggle theme">@(dark ? "☀ Light" : "☾ Dark")</FluentButton></header>
         @ChildContent
     </main>
     @if (searchOpen)
     {
         <div class="overlay" @onclick="CloseSearch"><section class="palette glass" role="dialog" aria-modal="true" aria-label="Search workspace" @onclick:stopPropagation="true">
             <div class="section-heading"><h2>Go to page</h2><FluentButton OnClick="CloseSearch">Close</FluentButton></div>
-            <FluentTextField @bind-Value="query" Immediate="true" Placeholder="Search pages" />
+            <FluentTextInput @bind-Value="query" Immediate="true" Placeholder="Search pages" AriaLabel="Search pages" />
             @foreach(var item in Links.Where(x => x.Name.Contains(query, StringComparison.OrdinalIgnoreCase)))
-            { <FluentButton Appearance="Appearance.Stealth" OnClick="@(() => Go(item.Path))">@item.Name</FluentButton> }
+            { <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="@(() => Go(item.Path))">@item.Name</FluentButton> }
         </section></div>
     }
 </div>
 @code {
-    private bool dark, collapsed, searchOpen;
+    private bool dark, collapsed, searchOpen, interactiveReady;
+    // Entrance motion is enabled for static SSR, or once interactive rendering has replaced the prerendered DOM.
+    private bool MotionEnabled => interactiveReady || (!RendererInfo.IsInteractive && AssignedRenderMode is null);
     private string query = "";
     private DotNetObjectReference<WorkspaceShell>? reference;
     [Parameter] public string Brand { get; set; } = "Workspace";
@@ -44,13 +46,31 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
-        module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/FluentWorkspace.UI/workspace.js");
-        reference = DotNetObjectReference.Create(this);
-        controller = await module.InvokeAsync<IJSObjectReference>("attach", reference, StorageKey);
-        dark = await controller.InvokeAsync<bool>("getDark");
+        interactiveReady = true;
+        try
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/FluentWorkspace.UI/workspace.js");
+            reference = DotNetObjectReference.Create(this);
+            controller = await module.InvokeAsync<IJSObjectReference>("attach", reference, StorageKey);
+            dark = await controller.InvokeAsync<bool>("getDark");
+        }
+        catch (JSDisconnectedException) { return; }
+        await ApplyFluentThemeAsync();
         StateHasChanged();
     }
-    private async Task ToggleTheme() { dark = !dark; if (controller is not null) await controller.InvokeVoidAsync("setDark", dark); }
+    private async Task ToggleTheme()
+    {
+        dark = !dark;
+        await ApplyFluentThemeAsync();
+        try { if (controller is not null) await controller.InvokeVoidAsync("setDark", dark); }
+        catch (JSDisconnectedException) { }
+    }
+    // Native Fluent controls are themed separately from the workspace tokens in v5.
+    private async Task ApplyFluentThemeAsync()
+    {
+        try { await ThemeService.SetThemeAsync(dark ? ThemeMode.Dark : ThemeMode.Light); }
+        catch (JSDisconnectedException) { }
+    }
     [JSInvokable] public Task OpenSearch() => InvokeAsync(() => { searchOpen = true; query = ""; StateHasChanged(); });
     [JSInvokable] public Task CloseSearch() => InvokeAsync(() => { searchOpen = false; StateHasChanged(); });
     public async ValueTask DisposeAsync()

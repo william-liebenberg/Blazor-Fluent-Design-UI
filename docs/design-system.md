@@ -1,20 +1,27 @@
 # Visual and interaction design contract
 
 ## Visual language
-Pane-inspired calm workspace: translucent cards on soft blue/lavender gradients, restrained accents, generous whitespace, clear typography. Avoid heavy borders, excessive shadows, nested glass panels, gratuitous gradients and decorative badges. Use one primary action per section where practical.
+Pane-inspired vivid glass workspace: frosted translucent cards (blur + saturation, gradient rim light, inner highlight, soft depth shadow) floating over slowly drifting colour glows, with a violet→blue/cyan accent pair. Gradients are reserved for the system: ambient background, card rims, accent fills (bars, progress, active nav), metric values and the page title. Keep whitespace generous and typography clear; avoid heavy borders, nested glass panels, page-specific gradients and decorative badges. Use one primary action per section where practical.
+
+## Motion
+Motion is fast and springy ("woosh"): cards and rows slide/scale in with a short stagger, bars grow from the baseline, progress fills sweep with a sheen, cards lift on hover and a pointer-following glow lights the glass. All motion is CSS (`@starting-style`, transitions, `@property`) inside `prefers-reduced-motion: no-preference`; reduced motion shows final state immediately and stops the ambient drift. Entrances are gated by the shell's `fw-motion` class (added after the first interactive render, or immediately for static SSR) so the Blazor prerender → interactive DOM swap does not play animations twice. Bars/progress hold at zero only until `fw-motion` arrives, with a 4s CSS fallback reveal. Never make content depend on animation to become visible.
 
 ## Existing tokens (source: workspace.css)
 | Token | Default / meaning |
 |---|---|
-| `--fw-accent` | light #7771c7; dark #a8a1f1 |
-| `--fw-surface` | light #ffffffa6; dark #242b40bd |
+| `--fw-accent` | primary accent; light #6d5dfc; dark #a59bff |
+| `--fw-accent-2` | secondary gradient accent (graphics only, not text); light #1e88e5; dark #5cd6ff |
+| `--fw-surface` | glass fill; light #ffffff8c; dark #141a30a6 |
+| `--fw-glow-1` … `--fw-glow-4` | ambient background glows; light #c2cfff / #dcc6ff / #ffcfe8 / #b5f0f3; dark #3346d6b3 / #7b3fe4a6 / #d23d9373 / #0fa3b18c |
+| `--fw-ambient-motion` | `running` (default) or `paused` to stop the ambient drift |
 | `--fw-radius` | 18px |
 | `--fw-blur` | 24px |
 | `--fw-sidebar-width` | 236px |
-| `--ink` / `--muted` | theme-specific foregrounds; internal tokens |
-| `--border` / `--track` / `--hover` | internal semantic tokens |
+| `--ink` / `--muted` | theme-specific foregrounds; internal tokens (light #1f2640 / #4a536d; dark #eef0ff / #b4bdd8) |
+| `--border` / `--track` / `--hover` / `--sheen` / `--highlight` / `--shadow` | internal semantic tokens |
+| `--fw-i`, `--fw-bar`, `--fw-row`, `--fw-mx`, `--fw-my` | internal motion/pointer variables set by components and JS; do not set |
 
-Light background #edf0f5 with #dce5f7 / #e1dafa gradients; dark #171c2b with #293b5a / #3d3056. Use Segoe UI Variable, Segoe UI, system-ui. Existing spacing: shell 20px padding, 24px gap; cards 22px padding, grid 16px gap; h1 26–42px, h2 17px, metrics 36px, muted text 13px. Prefer existing values; extend tokens centrally only when needed. Public overrides belong in host CSS loaded after library CSS, scoped to `.workspace`. Native Fluent accent is separate; use supported Fluent design tokens. Do not assume workspace accent changes native controls.
+Light base #eef0fa, dark base #0a0f1f, each overlaid by the four glow tokens (glow colours cross-fade on theme change). Light glows must stay pastel (relative luminance ≥ ~0.6) so muted text keeps 4.5:1 over glass. Use Segoe UI Variable, Segoe UI, system-ui. Existing spacing: shell 20px padding, 24px gap; cards 22px padding, grid 16px gap; h1 26–42px, h2 17px, metrics 36px, muted text 13px. Prefer existing values; extend tokens centrally only when needed. Public overrides belong in host CSS loaded after library CSS, scoped to `.workspace`. Native Fluent accent is separate; use supported Fluent design tokens (for example `--colorBrandBackground` set on `.workspace`, see `docs/components.md`). Do not assume workspace accent changes native controls.
 
 ## Composition
 Use WorkspaceShell once per app layout, PageHeader for page hierarchy, GlassCard for sections, MetricCard for KPIs, ProgressCard for bounded percentages, BarChartCard for nonnegative activity values. See actual component parameters in `docs/components.md`. Use `.metrics`, `.dashboard-grid`, `.wide` for existing dashboard layout. Keep new CSS scoped to `.workspace` or isolated component styles; avoid new global selectors and !important. Do not copy CSS into every consumer. Preserve existing static asset URLs.

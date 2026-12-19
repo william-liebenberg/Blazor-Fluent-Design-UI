@@ -14,14 +14,16 @@ Open the URL printed by the host. Visit `/components` for the gallery. The demo 
 Add a project reference to `src/FluentWorkspace.UI/FluentWorkspace.UI.csproj` or install the locally packed NuGet package. Register `builder.Services.AddFluentWorkspace();` (namespace `FluentWorkspace.UI`) instead of separately registering Fluent UI. Enable interactive server rendering in the host and render Routes interactively. Add the following to App.razor head:
 ```html
 <link rel="stylesheet" href="_content/Microsoft.FluentUI.AspNetCore.Components/css/reboot.css" />
+<link rel="stylesheet" href="_content/Microsoft.FluentUI.AspNetCore.Components/Microsoft.FluentUI.AspNetCore.Components.bundle.scp.css" />
 <link rel="stylesheet" href="_content/FluentWorkspace.UI/workspace.css" />
 ```
-Set body margin to zero in your host CSS. The shell loads its own JS module. Add `@using FluentWorkspace.UI` and `@using FluentWorkspace.UI.Components` to your imports. Example layout:
+Set body margin to zero in your host CSS. The shell loads its own JS module. Add `@using FluentWorkspace.UI` and `@using FluentWorkspace.UI.Components` to your imports. Fluent UI Blazor 5 requires `<FluentProviders />` once, after the shell in the top-level layout (dialogs, tooltips and message bars depend on it). Example layout:
 ```razor
 @inherits LayoutComponentBase
 <WorkspaceShell Brand="My app" UserName="Guest" Links="Links">
     <ChildContent>@Body</ChildContent>
 </WorkspaceShell>
+<FluentProviders />
 @code {
     private static readonly WorkspaceLink[] Links = [new("Home", "/", "⌂")];
 }
@@ -32,7 +34,7 @@ See docs/components.md for component contracts and theming.
 ```sh
 dotnet pack src/FluentWorkspace.UI -c Release -o ./artifacts
 ```
-Add `artifacts` as a local NuGet source and install FluentWorkspace.UI 0.2.0. The package includes static web assets. The centrally managed Fluent UI version is pinned to 4.14.5 in `Directory.Packages.props` (Central Package Management rejects floating versions, NU1011); update it deliberately and re-verify before packing or releasing. No package has been published.
+Add `artifacts` as a local NuGet source and install FluentWorkspace.UI 0.2.0. The package includes static web assets. The centrally managed Fluent UI Blazor version is pinned to 5.1.0 in `Directory.Packages.props` (Central Package Management rejects floating versions, NU1011); update it deliberately and re-verify before packing or releasing. No package has been published.
 
 ## Verification and limitations
 The generation environment has no .NET SDK; compilation, package creation and browser tests have not been performed. The design remains an interpretation, not a pixel-perfect clone. The library targets net11.0; WASM compatibility is not verified. The shell assumes one instance per interactive page; its command palette is a basic dialog, without production-grade focus trapping. Demo tasks, projects, events, team members and settings are sample data held in memory per interactive circuit; they reset on reload and nothing is sent or persisted. The chart supports nonnegative values and is CSS-based. The library intentionally uses native NavLink for navigation styling. See docs/verification.md for smoke tests.

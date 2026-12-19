@@ -23,7 +23,7 @@ Prefer reuse → composition → generic library extension → new dependency on
 | Light foreground / muted | #263148 / #626e85 |
 | Dark foreground / muted | #eef0fa / #b0b9d0 |
 
-Use calm blue/lavender gradients, translucent cards, restrained accents, clear hierarchy and generous whitespace. Prefer one primary action per section. Use WorkspaceShell once, PageHeader for hierarchy, GlassCard for sections, MetricCard for KPIs and appropriate progress/chart components. Override public tokens in host CSS after the library stylesheet; native Fluent accents are configured separately. See the full design contract for backgrounds and layout classes.
+Use the vivid glass language (frosted cards over drifting ambient glows, violet→blue accent gradients, reduced-motion-safe "woosh" motion), clear hierarchy and generous whitespace. Prefer one primary action per section. Use WorkspaceShell once, PageHeader for hierarchy, GlassCard for sections, MetricCard for KPIs and appropriate progress/chart components. Override public tokens in host CSS after the library stylesheet; native Fluent accents are configured separately. See the full design contract for backgrounds and layout classes.
 
 ## Definition of done
 
@@ -33,4 +33,4 @@ Use calm blue/lavender gradients, translucent cards, restrained accents, clear h
 - Update gallery and docs for public API changes. Report assumptions, changed files, actual checks, failures and unverified items.
 - Do not publish, push, introduce dependencies or break public APIs without authorization.
 
-Known baseline limitations: Interactive Server only verified by design, not execution; WASM untested; Fluent UI pinned to 4.14.5 (update deliberately); command palette needs improved focus management. See README and verification checklist.
+Known baseline limitations: Interactive Server only verified by design, not execution; WASM untested; Fluent UI Blazor pinned to 5.1.0 (update deliberately); command palette needs improved focus management. See README and verification checklist.

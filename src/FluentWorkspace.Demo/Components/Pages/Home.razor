@@ -3,9 +3,9 @@
 @inject WorkspaceState State
 <PageTitle>Overview · @State.Settings.WorkspaceName</PageTitle>
 <PageHeader Eyebrow="YOUR WORKSPACE" Title="@($"{Greeting}, {State.FirstName}.")" Description="Here's what's happening with your team. All figures are sample data.">
-    <Actions><FluentButton Appearance="Appearance.Accent" OnClick="@(() => showNew = !showNew)">＋ New task</FluentButton></Actions>
+    <Actions><FluentButton Appearance="ButtonAppearance.Primary" OnClick="@(() => showNew = !showNew)">＋ New task</FluentButton></Actions>
 </PageHeader>
-@if(showNew){<FluentCard Class="glass add-row"><FluentTextField @bind-Value="name" Immediate="true" Placeholder="What needs doing?" aria-label="Task name" /><FluentButton OnClick="Add" Appearance="Appearance.Accent" Disabled="@string.IsNullOrWhiteSpace(name)">Create task</FluentButton></FluentCard>}
+@if(showNew){<FluentCard Class="glass add-row"><FluentTextInput @bind-Value="name" Immediate="true" Placeholder="What needs doing?" AriaLabel="Task name" /><FluentButton OnClick="Add" Appearance="ButtonAppearance.Primary" Disabled="@string.IsNullOrWhiteSpace(name)">Create task</FluentButton></FluentCard>}
 <div class="metrics"><MetricCard Title="Active projects" Value="@State.Projects.Count(p => p.Status != ProjectStatus.Completed).ToString()" Description="Across your workspace" /><MetricCard Title="Open tasks" Value="@State.Open.ToString()" Description="@(State.Overdue > 0 ? $"{State.Overdue} overdue" : "Nothing overdue")" /><MetricCard Title="Completed" Value="@($"{State.Completion}%")" Description="Of all workspace tasks" /></div>
 <div class="dashboard-grid"><TaskList /><ProjectProgress /><div class="wide"><ActivityChart /></div></div>
 @code {
