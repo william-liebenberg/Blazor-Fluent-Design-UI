@@ -12,6 +12,20 @@ public enum WorkspaceThemeModes
     Both = Light | Dark,
 }
 
+/// <summary>How cards and the page are drawn. Every style works in light and dark mode.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<WorkspaceThemeStyle>))]
+public enum WorkspaceThemeStyle
+{
+    /// <summary>Translucent, blurred cards with edge light over drifting ambient glows.</summary>
+    Glass,
+    /// <summary>Opaque cards (surface composited over the background) with a subtle border; ambient glows and hover light remain.</summary>
+    Solid,
+    /// <summary>Opaque cards with hairline borders on a plain background: no glows, gradients, shadows or edge light.</summary>
+    Flat,
+    /// <summary>Opaque cards outlined in glowing accent light, glowing headings, metrics and data visuals over a faint grid.</summary>
+    Neon,
+}
+
 /// <summary>Token values for one colour mode. Colours are <c>#rrggbb</c>; opacities are percentages (0–100).</summary>
 public sealed record WorkspaceThemePalette
 {
@@ -52,13 +66,23 @@ public sealed record WorkspaceTheme
     public WorkspaceThemePalette? Dark { get; init; }
     /// <summary>Card corner radius in pixels (0–32).</summary>
     public int Radius { get; init; } = 18;
-    /// <summary>Glass blur in pixels (0–48). Ignored when <see cref="Glass"/> is off.</summary>
+    /// <summary>Glass blur in pixels (0–48). Only used by <see cref="WorkspaceThemeStyle.Glass"/>.</summary>
     public int Blur { get; init; } = 24;
     /// <summary>
-    /// Glass surfaces: translucent, blurred cards with edge light. When <c>false</c>, cards are solid (the surface colour composited over the
-    /// background at <see cref="WorkspaceThemePalette.SurfaceOpacity"/>), with no blur or specular edges. Solid surfaces are cheaper to render.
+    /// Surface style. Non-glass styles draw opaque cards (the surface colour composited over the background at
+    /// <see cref="WorkspaceThemePalette.SurfaceOpacity"/>) and are cheaper to render.
     /// </summary>
-    public bool Glass { get; init; } = true;
+    public WorkspaceThemeStyle Style { get; init; } = WorkspaceThemeStyle.Glass;
+    /// <summary>
+    /// Compatibility shortcut for <see cref="Style"/>: <c>true</c> when the style is <see cref="WorkspaceThemeStyle.Glass"/>. Setting <c>true</c>
+    /// selects Glass; setting <c>false</c> turns Glass into <see cref="WorkspaceThemeStyle.Solid"/> and leaves other styles unchanged.
+    /// Still serialised so themes saved before <see cref="Style"/> existed (and older readers) keep working.
+    /// </summary>
+    public bool Glass
+    {
+        get => Style == WorkspaceThemeStyle.Glass;
+        init => Style = value ? WorkspaceThemeStyle.Glass : Style == WorkspaceThemeStyle.Glass ? WorkspaceThemeStyle.Solid : Style;
+    }
     /// <summary>Built-in and application-provided themes are read-only; duplicate them to customise.</summary>
     [JsonIgnore] public bool IsReadOnly { get; init; }
 

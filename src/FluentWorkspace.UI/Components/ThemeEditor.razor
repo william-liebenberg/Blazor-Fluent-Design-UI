@@ -41,16 +41,22 @@
                         }
                         @PaletteFields(EditingPalette, EditingDark ? "Dark" : "Light")
                         <fieldset class="fw-theme-group">
-                            <legend>Shape and glass</legend>
+                            <legend>Shape and surfaces</legend>
+                            <FluentRadioGroup TValue="WorkspaceThemeStyle" Label="Surface style" Orientation="Orientation.Horizontal" @bind-Value="draft.Style" @bind-Value:after="OnDraftChanged">
+                                <FluentRadio TValue="WorkspaceThemeStyle" Value="WorkspaceThemeStyle.Glass" Label="Glass" />
+                                <FluentRadio TValue="WorkspaceThemeStyle" Value="WorkspaceThemeStyle.Solid" Label="Solid" />
+                                <FluentRadio TValue="WorkspaceThemeStyle" Value="WorkspaceThemeStyle.Flat" Label="Flat" />
+                                <FluentRadio TValue="WorkspaceThemeStyle" Value="WorkspaceThemeStyle.Neon" Label="Neon" />
+                            </FluentRadioGroup>
+                            <p class="muted fw-theme-style-hint">@StyleDescription(draft.Style)</p>
                             <div class="fw-theme-fields">
                                 <FluentSlider TValue="int" @bind-Value="draft.Radius" @bind-Value:after="OnDraftChanged" Min="0" Max="WorkspaceThemeValidator.MaxRadius" Step="1" Label="@($"Corner radius ({draft.Radius}px)")" />
-                                <FluentSwitch @bind-Value="draft.Glass" @bind-Value:after="OnDraftChanged" Label="Glass surfaces" />
-                                @if (draft.Glass) { <FluentSlider TValue="int" @bind-Value="draft.Blur" @bind-Value:after="OnDraftChanged" Min="0" Max="WorkspaceThemeValidator.MaxBlur" Step="1" Label="@($"Glass blur ({draft.Blur}px)")" /> }
+                                @if (draft.Style == WorkspaceThemeStyle.Glass) { <FluentSlider TValue="int" @bind-Value="draft.Blur" @bind-Value:after="OnDraftChanged" Min="0" Max="WorkspaceThemeValidator.MaxBlur" Step="1" Label="@($"Glass blur ({draft.Blur}px)")" /> }
                             </div>
                         </fieldset>
                     </div>
                     <aside class="fw-theme-side" aria-label="Preview and contrast">
-                        <div class="fw-theme-preview" style="@PreviewStyle(EditingPalette)" aria-hidden="true">
+                        <div class="fw-theme-preview is-@draft.Style.ToString().ToLowerInvariant()" style="@PreviewStyle(EditingPalette)" aria-hidden="true">
                             <div class="fw-theme-preview-card">
                                 <span class="fw-theme-preview-title">@(string.IsNullOrWhiteSpace(draft.Name) ? "Theme" : draft.Name)</span>
                                 <span class="fw-theme-preview-muted">@(EditingDark ? "Dark" : "Light") palette</span>
@@ -107,6 +113,7 @@
                                 <div class="fw-theme-badges">
                                     @if (active) { <FluentBadge Appearance="BadgeAppearance.Filled" Color="BadgeColor.Brand" Content="Active" /> }
                                     <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Informative" Content="@ModeLabel(theme.Modes)" />
+                                    <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Informative" Content="@theme.Style.ToString()" />
                                     <FluentBadge Appearance="BadgeAppearance.Outline" Color="BadgeColor.Informative" Content="@(theme.IsReadOnly ? "Built-in" : "Custom")" />
                                 </div>
                             </div>
@@ -289,10 +296,21 @@
     private static string SwatchStyle(WorkspaceThemePalette p) =>
         $"--s-bg:{C(p.Background)};--s-a:{C(p.Accent)};--s-a2:{C(p.Accent2)};--s-g1:{C(p.Glow1)};--s-g2:{C(p.Glow2)}";
 
-    private string PreviewStyle(PaletteDraft p) =>
-        $"--p-bg:{C(p.Background)};--p-surface:{(draft!.Glass ? A(p.Surface, p.SurfaceOpacity) : WorkspaceThemeColor.Composite(p.Surface, p.SurfaceOpacity, p.Background) ?? "transparent")};--p-ink:{C(p.Ink)};--p-muted:{C(p.Muted)};--p-accent:{C(p.Accent)};--p-accent-2:{C(p.Accent2)};" +
-        $"--p-brand:{C(p.UseBrand ? p.Brand : p.Accent)};--p-g1:{A(p.Glow1, p.GlowOpacity)};--p-g2:{A(p.Glow2, p.GlowOpacity)};--p-g3:{A(p.Glow3, p.GlowOpacity)};--p-g4:{A(p.Glow4, p.GlowOpacity)};" +
-        $"--p-radius:{Math.Clamp(draft.Radius, 0, WorkspaceThemeValidator.MaxRadius)}px;--p-blur:{(draft.Glass ? Math.Clamp(draft.Blur, 0, WorkspaceThemeValidator.MaxBlur) : 0)}px";
+    private string PreviewStyle(PaletteDraft p)
+    {
+        var glass = draft!.Style == WorkspaceThemeStyle.Glass;
+        return $"--p-bg:{C(p.Background)};--p-surface:{(glass ? A(p.Surface, p.SurfaceOpacity) : WorkspaceThemeColor.Composite(p.Surface, p.SurfaceOpacity, p.Background) ?? "transparent")};--p-ink:{C(p.Ink)};--p-muted:{C(p.Muted)};--p-accent:{C(p.Accent)};--p-accent-2:{C(p.Accent2)};" +
+            $"--p-brand:{C(p.UseBrand ? p.Brand : p.Accent)};--p-g1:{A(p.Glow1, p.GlowOpacity)};--p-g2:{A(p.Glow2, p.GlowOpacity)};--p-g3:{A(p.Glow3, p.GlowOpacity)};--p-g4:{A(p.Glow4, p.GlowOpacity)};" +
+            $"--p-radius:{Math.Clamp(draft.Radius, 0, WorkspaceThemeValidator.MaxRadius)}px;--p-blur:{(glass ? Math.Clamp(draft.Blur, 0, WorkspaceThemeValidator.MaxBlur) : 0)}px";
+    }
+
+    internal static string StyleDescription(WorkspaceThemeStyle style) => style switch
+    {
+        WorkspaceThemeStyle.Solid => "Opaque cards with a subtle border over the ambient glows.",
+        WorkspaceThemeStyle.Flat => "Opaque cards with hairline borders on a plain background. No glows, gradients, shadows or blur.",
+        WorkspaceThemeStyle.Neon => "Deep cards outlined in glowing accent light, with glowing headings, metrics and charts over a faint grid.",
+        _ => "Translucent, blurred cards with edge light over drifting ambient glows.",
+    };
 
     private RenderFragment PaletteFields(PaletteDraft p, string mode) =>@<div class="fw-theme-palette">
         <fieldset class="fw-theme-group">
@@ -346,20 +364,20 @@
         public WorkspaceThemeModes Modes { get; set; }
         public int Radius { get; set; }
         public int Blur { get; set; }
-        public bool Glass { get; set; }
+        public WorkspaceThemeStyle Style { get; set; }
         public PaletteDraft Light { get; set; } = null!;
         public PaletteDraft Dark { get; set; } = null!;
 
         public static ThemeDraft From(WorkspaceTheme t) => new()
         {
-            Id = t.Id, Name = t.Name, Modes = t.Modes, Radius = t.Radius, Blur = t.Blur, Glass = t.Glass,
+            Id = t.Id, Name = t.Name, Modes = t.Modes, Radius = t.Radius, Blur = t.Blur, Style = t.Style,
             Light = PaletteDraft.From(t.Light ?? WorkspaceThemes.Aurora.Light!),
             Dark = PaletteDraft.From(t.Dark ?? WorkspaceThemes.Aurora.Dark!),
         };
 
         public WorkspaceTheme ToTheme() => new()
         {
-            Id = Id, Name = Name, Modes = Modes, Radius = Radius, Blur = Blur, Glass = Glass,
+            Id = Id, Name = Name, Modes = Modes, Radius = Radius, Blur = Blur, Style = Style,
             Light = Modes.HasFlag(WorkspaceThemeModes.Light) ? Light.ToPalette() : null,
             Dark = Modes.HasFlag(WorkspaceThemeModes.Dark) ? Dark.ToPalette() : null,
         };

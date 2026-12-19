@@ -12,6 +12,8 @@ public class ThemePickerTests : WorkspaceTestContext
     [InlineData("aurora", "Aurora")]
     [InlineData("daylight", "Daylight (light only)")]
     [InlineData("midnight", "Midnight (dark only)")]
+    [InlineData("linen", "Linen (light only)")]
+    [InlineData("circuit", "Circuit (dark only)")]
     public void ThemeLabel_names_single_mode_themes(string id, string expected) =>
         Assert.Equal(expected, ThemePicker.ThemeLabel(WorkspaceThemes.All.Single(t => t.Id == id)));
 

@@ -127,7 +127,7 @@ public class WorkspaceThemeServiceTests
         Assert.Equal("Mine", loaded.Name);
         Assert.False(loaded.IsReadOnly);
         Assert.Equal(custom.Id, service.ActiveTheme.Id);
-        Assert.Equal(6, service.Themes.Count);
+        Assert.Equal(WorkspaceThemes.All.Count + 1, service.Themes.Count);
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public class WorkspaceThemeServiceTests
 
         Assert.True(service.IsLoaded);
         Assert.NotNull(service.LoadError);
-        Assert.Equal(5, service.Themes.Count);
+        Assert.Equal(WorkspaceThemes.All.Count, service.Themes.Count);
     }
 
     [Fact]
@@ -250,7 +250,7 @@ public class WorkspaceThemeServiceTests
         await Assert.ThrowsAsync<IOException>(() => service.SaveThemeAsync(InMemoryWorkspaceThemeStore.CustomTheme()));
 
         Assert.Empty(service.CustomThemes);
-        Assert.Equal(5, service.Themes.Count);
+        Assert.Equal(WorkspaceThemes.All.Count, service.Themes.Count);
     }
 
     [Fact]

@@ -55,6 +55,13 @@ public class WorkspaceThemeValidatorTests
         Assert.Contains("Choose light mode, dark mode or both.", WorkspaceThemeValidator.Validate(Valid with { Modes = (WorkspaceThemeModes)modes }));
 
     [Fact]
+    public void Validate_rejects_unknown_styles()
+    {
+        Assert.Contains("Choose glass, solid, flat or neon surfaces.", WorkspaceThemeValidator.Validate(Valid with { Style = (WorkspaceThemeStyle)9 }));
+        Assert.All(Enum.GetValues<WorkspaceThemeStyle>(), s => Assert.Empty(WorkspaceThemeValidator.Validate(Valid with { Style = s })));
+    }
+
+    [Fact]
     public void Validate_reports_out_of_range_shape_values()
     {
         var errors = WorkspaceThemeValidator.Validate(Valid with { Radius = 33, Blur = -1 });

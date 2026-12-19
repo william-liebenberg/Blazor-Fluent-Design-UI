@@ -57,18 +57,40 @@ public class BrowserWorkspaceThemeStoreTests
         await store.SaveAsync(new([], "aurora"), TestContext.Current.CancellationToken);
     }
 
-    [Fact]
-    public async Task Themes_saved_before_the_glass_option_load_as_glass_and_the_option_round_trips()
+    [Theory]
+    [InlineData(WorkspaceThemeStyle.Glass)]
+    [InlineData(WorkspaceThemeStyle.Solid)]
+    [InlineData(WorkspaceThemeStyle.Flat)]
+    [InlineData(WorkspaceThemeStyle.Neon)]
+    public async Task Theme_styles_round_trip(WorkspaceThemeStyle style)
     {
-        var theme = InMemoryWorkspaceThemeStore.CustomTheme();
-        await CreateStore().SaveAsync(new([theme with { Glass = false }], null), TestContext.Current.CancellationToken);
-        Assert.False(Assert.Single((await CreateStore().LoadAsync(TestContext.Current.CancellationToken))!.CustomThemes).Glass);
+        var theme = InMemoryWorkspaceThemeStore.CustomTheme() with { Style = style };
+        await CreateStore().SaveAsync(new([theme], null), TestContext.Current.CancellationToken);
 
-        var json = js.Storage["fluent-workspace-themes"];
-        js.Storage["fluent-workspace-themes"] = System.Text.RegularExpressions.Regex.Replace(json, ",?\"glass\":false", "");
-        Assert.DoesNotContain("glass", js.Storage["fluent-workspace-themes"]);
+        Assert.Contains($"\"style\":\"{style}\"", js.Storage["fluent-workspace-themes"]);
+        Assert.Equal(theme, Assert.Single((await CreateStore().LoadAsync(TestContext.Current.CancellationToken))!.CustomThemes));
+    }
 
-        Assert.True(Assert.Single((await CreateStore().LoadAsync(TestContext.Current.CancellationToken))!.CustomThemes).Glass);
+    [Theory]
+    [InlineData("", WorkspaceThemeStyle.Glass)]
+    [InlineData(",\"glass\":true", WorkspaceThemeStyle.Glass)]
+    [InlineData(",\"glass\":false", WorkspaceThemeStyle.Solid)]
+    public async Task Themes_saved_before_styles_existed_keep_their_glass_setting(string glassJson, WorkspaceThemeStyle expected)
+    {
+        await CreateStore().SaveAsync(new([InMemoryWorkspaceThemeStore.CustomTheme()], null), TestContext.Current.CancellationToken);
+        var json = System.Text.RegularExpressions.Regex.Replace(js.Storage["fluent-workspace-themes"], ",?\"(style|glass)\":(\"\\w+\"|true|false)", "");
+        Assert.DoesNotContain("style", json);
+        js.Storage["fluent-workspace-themes"] = json.Replace("\"radius\":", glassJson.TrimStart(',') + (glassJson.Length > 0 ? "," : "") + "\"radius\":");
+
+        Assert.Equal(expected, Assert.Single((await CreateStore().LoadAsync(TestContext.Current.CancellationToken))!.CustomThemes).Style);
+    }
+
+    [Fact]
+    public async Task Older_readers_see_non_glass_styles_as_glass_off()
+    {
+        await CreateStore().SaveAsync(new([InMemoryWorkspaceThemeStore.CustomTheme() with { Style = WorkspaceThemeStyle.Neon }], null), TestContext.Current.CancellationToken);
+
+        Assert.Contains("\"glass\":false", js.Storage["fluent-workspace-themes"]);
     }
 
     [Fact]

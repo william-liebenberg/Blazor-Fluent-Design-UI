@@ -6,7 +6,7 @@
 @inject IServiceProvider ServiceProvider
 @* Zero-specificity theme tokens: host CSS overrides on .workspace still win. Values are validated hex colours and integers only. *@
 <style>@ThemeCss</style>
-<div class="workspace @scope @(dark ? "dark" : "light") @(Themes.EffectiveTheme.Glass ? "" : "fw-solid") @(collapsed ? "collapsed" : "") @(MotionEnabled ? "fw-motion" : "")" data-fw-theme="@Themes.EffectiveTheme.Id">
+<div class="workspace @scope @(dark ? "dark" : "light") @StyleClass(Themes.EffectiveTheme.Style) @(collapsed ? "collapsed" : "") @(MotionEnabled ? "fw-motion" : "")" data-fw-theme="@Themes.EffectiveTheme.Id">
     <aside class="sidebar glass">
         <div class="brand"><span class="brand-mark">◈</span><span class="nav-label">@Brand</span></div>
         <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="@(() => collapsed = !collapsed)" aria-label="Toggle sidebar">☰</FluentButton>
@@ -49,6 +49,15 @@
     private string PreferenceStateKey => "fw-shell:" + StorageKey;
     // The second rule themes the page (viewport) scrollbar, which belongs to the root element rather than the workspace.
     private string ThemeCss => $":where(.workspace.{scope}){{{WorkspaceThemeCss.Declarations(Themes.EffectiveTheme, dark)}}}:where(html:has(.workspace.{scope})){{{WorkspaceThemeCss.RootDeclarations(Themes.EffectiveTheme, dark)}}}";
+
+    // Every non-glass style uses opaque surfaces (fw-solid); flat and neon add their own layer on top.
+    internal static string StyleClass(WorkspaceThemeStyle style) => style switch
+    {
+        WorkspaceThemeStyle.Solid => "fw-solid",
+        WorkspaceThemeStyle.Flat => "fw-solid fw-flat",
+        WorkspaceThemeStyle.Neon => "fw-solid fw-neon",
+        _ => "",
+    };
     // Entrance motion is enabled for static SSR, or once interactive rendering has replaced the prerendered DOM.
     private bool MotionEnabled => interactiveReady || (!RendererInfo.IsInteractive && AssignedRenderMode is null);
     private string query = "";

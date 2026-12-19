@@ -32,6 +32,7 @@ public static partial class WorkspaceThemeValidator
         if ((theme.Modes & WorkspaceThemeModes.Both) == 0 || (theme.Modes & ~WorkspaceThemeModes.Both) != 0) errors.Add("Choose light mode, dark mode or both.");
         if (theme.Radius is < 0 or > MaxRadius) errors.Add($"Corner radius must be between 0 and {MaxRadius}px.");
         if (theme.Blur is < 0 or > MaxBlur) errors.Add($"Glass blur must be between 0 and {MaxBlur}px.");
+        if (!Enum.IsDefined(theme.Style)) errors.Add("Choose glass, solid, flat or neon surfaces.");
         if (theme.SupportsLight) ValidatePalette(theme.Light, "Light", errors);
         if (theme.SupportsDark) ValidatePalette(theme.Dark, "Dark", errors);
         return errors;
@@ -78,8 +79,8 @@ public static partial class WorkspaceThemeValidator
     }
 
     /// <summary>
-    /// Approximate WCAG checks for a palette. Text is measured against the glass surface composited over the background;
-    /// ambient glows are not included, so keep a margin above the minimum.
+    /// Approximate WCAG checks for a palette. Text is measured against the card surface composited over the background (the solid card colour
+    /// for non-glass styles); ambient glows are not included, so keep a margin above the minimum.
     /// </summary>
     public static IReadOnlyList<WorkspaceThemeContrastCheck> CheckContrast(WorkspaceThemePalette palette)
     {

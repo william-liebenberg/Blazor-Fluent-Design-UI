@@ -23,9 +23,27 @@ All components are in `FluentWorkspace.UI.Components`; theming types (`Workspace
 WorkspaceShell uses normal document scrolling. Fluent UI Blazor v5 locks `body` to the viewport (`height: 100dvh; overflow: hidden`) for its own layout components, so `workspace.css` restores scrolling with `body:has(.workspace)`; Fluent's dialog scroll lock (`body:has(.prevent-scroll)`) still applies. Do not wrap the shell in another fixed-height scroll container.
 
 ## Themes
-A theme (`WorkspaceTheme`) is a named set of workspace tokens with a light palette, a dark palette or both (`Modes`: `Light`, `Dark`, `Both`). Each `WorkspaceThemePalette` holds `#rrggbb` colours for background, card surface (plus opacity), text, muted text, accent, secondary accent, four ambient glows (plus opacity) and an optional Fluent `Brand` colour; the theme also sets corner radius (0–32px), glass blur (0–48px) and `Glass` (default `true`). With `Glass = false` the shell adds `fw-solid` to `.workspace`: cards use the opaque `--fw-surface-solid` (the surface composited over the background at its opacity, which is exactly what the contrast checks measure) with a subtle border. Backdrop blur, sheen and specular edges are dropped, while ambient glows (set glow strength to 0 for a flat page), the pointer edge glow, hover reveal and motion remain. Solid surfaces are also cheaper to render. The theme editor's **Glass surfaces** switch controls it. Themes saved before this option load as glass. Independently of the theme, users whose OS asks to reduce transparency (`prefers-reduced-transparency: reduce`, where the browser supports it) get solid surfaces too.
+A theme (`WorkspaceTheme`) is a named set of workspace tokens with a light palette, a dark palette or both (`Modes`: `Light`, `Dark`, `Both`). Each `WorkspaceThemePalette` holds `#rrggbb` colours for background, card surface (plus opacity), text, muted text, accent, secondary accent, four ambient glows (plus opacity) and an optional Fluent `Brand` colour; the theme also sets corner radius (0–32px), glass blur (0–48px) and a surface `Style` (`WorkspaceThemeStyle`, default `Glass`). Every style works in light and dark mode, and the editor's **Surface style** radio group selects it:
 
-- **Built-in themes** (`WorkspaceThemes`): Aurora (default, matches the stylesheet defaults), Ocean, Ember (light and dark), Daylight (light only) and Midnight (dark only). They are read-only; duplicate one to customise it.
+| Style | Shell classes on `.workspace` | Look |
+|---|---|---|
+| `Glass` | none | Translucent cards with backdrop blur, sheen, specular edges and pointer reveal over drifting ambient glows. |
+| `Solid` | `fw-solid` | Opaque cards (`--fw-surface-solid`) with a subtle border. No blur, sheen or specular edge. Ambient glows (set glow strength to 0 for a plain page), pointer edge glow, hover reveal and motion remain. |
+| `Flat` | `fw-solid fw-flat` | Opaque cards with hairline borders on a plain `--fw-background`. No ambient glows, gradients (bars, progress, metrics and title use solid ink or accent), shadows, edge light, pointer reveal or hover lift. Entrance motion remains. |
+| `Neon` | `fw-solid fw-neon` | Opaque cards outlined in a glowing accent→secondary-accent rim with an accent halo. Metrics and the page title glow (the text stays the ink colour, so contrast is unchanged). Bars, progress, sparklines, donut, radar, heatmap, timeline, calendar entries and the active nav item glow, and a faint accent grid replaces the second glow layer. Halos are stronger in dark mode. |
+
+Non-glass styles use `--fw-surface-solid`: the surface composited over the background at its opacity, which is exactly what the contrast checks measure. They are also cheaper to render (no backdrop blur). Flat and neon effects are inside `@media (forced-colors: none)`, so forced-colours mode renders every style the same way. `Glass` remains as a compatibility shortcut: it is `true` only for the Glass style, setting it to `false` turns Glass into Solid, and it is still serialised so older readers see non-glass styles as glass off. Themes saved before `Style` existed load as Glass, or as Solid if they had `"glass": false`. Independently of the theme, users whose OS asks to reduce transparency (`prefers-reduced-transparency: reduce`, where the browser supports it) get solid surfaces in the Glass style.
+
+- **Built-in themes** (`WorkspaceThemes`, listed in `All` grouped by style). They are read-only; duplicate one to customise it.
+
+  | Style | Presets |
+  |---|---|
+  | Glass | Aurora (default, matches the stylesheet defaults), Ocean, Ember, Daylight (light only), Midnight (dark only) |
+  | Solid | Nordic (slate and frost blue), Sandstone (warm sand and terracotta, rounder corners) |
+  | Flat | Paper (neutral grey, blue accent), Graphite (monochrome zinc, emerald accent, near-square corners), Linen (light only; warm off-white, berry accent) |
+  | Neon | Synthwave (magenta and cyan), Circuit (dark only; electric cyan and amber, sharp corners), Volt (acid lime and violet) |
+
+  Presets not marked otherwise support light and dark.
 - **Switching:** the shell renders the active theme's tokens for the current mode. Themes that support both modes keep the user's light/dark toggle; single-mode themes force their mode and hide the toggle without overwriting the saved preference.
 - **ThemePicker** applies and saves a theme. Place it in the shell with `<TopbarContent><ThemePicker /></TopbarContent>` or anywhere inside the shell.
 - **ThemeEditor** lists themes (apply, duplicate, edit and delete custom themes with confirmation) and edits drafts with Fluent colour pickers, opacity/radius/blur sliders, a mini preview, an optional live preview on the whole workspace, and estimated WCAG contrast checks (text and muted text 4.5:1, accent 3:1, white on brand 4.5:1, measured on the card colour without glows). Drafts are only saved with Create/Save; cancelling, saving or leaving the page removes the live preview.
@@ -146,7 +164,8 @@ Load host CSS after the library stylesheet. Public override tokens inherit into 
   --fw-ambient-motion: paused; /* stop background drift, e.g. on low-power devices */
 }
 .workspace.dark { --fw-surface: #202b3cdd; --fw-glow-1: #1f5fbf99; }
-.workspace.fw-solid { --fw-surface-solid: #ffffff; } /* card colour when glass is off */
+.workspace.fw-solid { --fw-surface-solid: #ffffff; } /* card colour for the Solid, Flat and Neon styles */
+.workspace.fw-neon { --neon: #ff4fd8; --neon-2: #22e5ff; } /* neon rim and halo colours (default: accent and secondary accent) */
 ```
 These tokens style the workspace surfaces and the neutral parts of native controls (fills, hovers, strokes, corners), not the native Fluent brand accent. Themes set Fluent brand tokens from `Brand` (see Themes); to override them in CSS, set Fluent UI design tokens on `.workspace`, for example:
 ```css
@@ -162,7 +181,7 @@ Mode toggles and theme switches cross-fade the whole page with one View Transiti
 - BarChartCard grows bars from the baseline, highlights the highest value and reveals each value on pointer hover (every value is always present in the DOM for assistive technology). ProgressCard fills with a staggered sweep and sheen using the Fluent progress bar's public `indicator` part.
 - WorkspaceCalendar entries fade in when the period changes, and fired alarms ring once.
 - Charts animate in once: sparklines wipe in and ping the latest point, donut segments sweep around, radar series scale from the centre, timeline entries slide in (the current one pulses), and heatmap cells ripple diagonally. Without `fw-motion` the visuals are revealed after a short fallback, so they are never left hidden.
-- `workspace.js` sets `--fw-mx`/`--fw-my` on the hovered `.glass` element for the pointer glow (fine pointers only; listener removed on dispose).
+- `workspace.js` sets `--fw-mx`/`--fw-my` on the hovered `.glass` element for the pointer glow (fine pointers only, skipped for the Flat style; listener removed on dispose).
 - `prefers-reduced-motion: reduce` disables all of the above; `forced-colors` drops decorative layers and gradient text.
 - Uses `@starting-style`, View Transitions, `color-mix()` and `backdrop-filter`; older browsers fall back to static glass without entrance motion and switch themes instantly. Many blurred cards over animated glows cost GPU time, so the theme colours and glows are deliberately not transitioned per element. Pause ambient motion if needed.
 

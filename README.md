@@ -68,7 +68,7 @@ Set body margin to zero in your host CSS. The shell loads its own JS module. Add
     private static readonly WorkspaceLink[] Links = [new("Home", "/", "⌂")];
 }
 ```
-See docs/components.md for component contracts and theming. Users can switch themes with `<ThemePicker />` (for example in the shell's `TopbarContent`) and create, edit, duplicate and delete themes with `<ThemeEditor />`; each theme supports light, dark or both modes. Configure built-in themes, the default and storage with `AddFluentWorkspace(themes => ...)`.
+See docs/components.md for component contracts and theming. Users can switch themes with `<ThemePicker />` (for example in the shell's `TopbarContent`) and create, edit, duplicate and delete themes with `<ThemeEditor />`; each theme supports light, dark or both modes and a Glass, Solid, Flat or Neon surface style (13 built-in presets cover every style: for example Nordic and Sandstone are solid, Paper, Graphite and Linen are flat, and Synthwave, Circuit and Volt are neon). Configure built-in themes, the default and storage with `AddFluentWorkspace(themes => ...)`.
 
 The library has no dependency on the ASP.NET Core shared framework, so it also works in standalone WebAssembly apps. Register the same services there, link the same stylesheets in `wwwroot/index.html`, and give the shell a unique `StorageKey` (see `src/FluentWorkspace.Demo.Wasm`). Server hosts that prerender should let the shell read its display-preference cookie from the request, so the first frame paints the saved mode and theme:
 ```csharp

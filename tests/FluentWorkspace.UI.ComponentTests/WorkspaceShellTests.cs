@@ -121,6 +121,37 @@ public class WorkspaceShellTests : WorkspaceTestContext
         cut.WaitForAssertion(() => Assert.DoesNotContain("fw-solid", cut.Find(".workspace").ClassList));
     }
 
+    [Theory]
+    [InlineData(WorkspaceThemeStyle.Glass, new string[0], new[] { "fw-solid", "fw-flat", "fw-neon" })]
+    [InlineData(WorkspaceThemeStyle.Solid, new[] { "fw-solid" }, new[] { "fw-flat", "fw-neon" })]
+    [InlineData(WorkspaceThemeStyle.Flat, new[] { "fw-solid", "fw-flat" }, new[] { "fw-neon" })]
+    [InlineData(WorkspaceThemeStyle.Neon, new[] { "fw-solid", "fw-neon" }, new[] { "fw-flat" })]
+    public void Theme_style_sets_the_surface_classes(WorkspaceThemeStyle style, string[] present, string[] absent)
+    {
+        var theme = InMemoryWorkspaceThemeStore.CustomTheme() with { Style = style };
+        Store.Data = new([theme], theme.Id);
+
+        var cut = RenderShell();
+
+        cut.WaitForAssertion(() => Assert.Equal(theme.Id, cut.Find(".workspace").GetAttribute("data-fw-theme")));
+        var classes = cut.Find(".workspace").ClassList;
+        Assert.All(present, c => Assert.Contains(c, classes));
+        Assert.All(absent, c => Assert.DoesNotContain(c, classes));
+    }
+
+    [Fact]
+    public async Task Previewing_a_flat_or_neon_preset_switches_surface_classes()
+    {
+        var cut = RenderShell();
+
+        await cut.InvokeAsync(() => Themes.SetPreview(WorkspaceThemes.Paper));
+        cut.WaitForAssertion(() => Assert.Contains("fw-flat", cut.Find(".workspace").ClassList));
+
+        await cut.InvokeAsync(() => Themes.SetPreview(WorkspaceThemes.Synthwave));
+        cut.WaitForAssertion(() => Assert.Contains("fw-neon", cut.Find(".workspace").ClassList));
+        Assert.DoesNotContain("fw-flat", cut.Find(".workspace").ClassList);
+    }
+
     [Fact]
     public void Renders_topbar_content_before_the_theme_toggle()
     {

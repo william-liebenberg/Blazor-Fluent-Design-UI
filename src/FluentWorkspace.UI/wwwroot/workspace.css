@@ -311,6 +311,15 @@ body:has(.workspace){height:auto;overflow:visible}
 .workspace .fw-theme-preview-bars{display:flex;align-items:flex-end;gap:6px;height:48px;margin-top:4px}
 .workspace .fw-theme-preview-bars i{flex:1;border-radius:6px 6px 2px 2px;background:linear-gradient(0deg,var(--p-accent),var(--p-accent-2))}
 .workspace .fw-theme-preview-button{justify-self:start;margin-top:8px;padding:5px 12px;border-radius:6px;background:var(--p-brand);color:#fff;font-size:12px;font-weight:600}
+.workspace .fw-theme-style-hint{margin:6px 0 12px}
+.workspace .fw-theme-preview.is-flat{background:var(--p-bg)}
+.workspace .fw-theme-preview.is-flat .fw-theme-preview-card{box-shadow:none}
+.workspace .fw-theme-preview.is-flat .fw-theme-preview-metric{background:none;color:var(--p-ink)}
+.workspace .fw-theme-preview.is-flat .fw-theme-preview-bars i{border-radius:3px 3px 0 0;background:var(--p-accent)}
+.workspace .fw-theme-preview.is-neon{background:linear-gradient(color-mix(in srgb,var(--p-accent) 12%,transparent) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,color-mix(in srgb,var(--p-accent) 12%,transparent) 1px,transparent 1px) 0 0/22px 22px,radial-gradient(80% 70% at 10% 10%,var(--p-g1),transparent 70%),var(--p-bg)}
+.workspace .fw-theme-preview.is-neon .fw-theme-preview-card{border-color:color-mix(in srgb,var(--p-accent) 70%,transparent);box-shadow:0 0 18px -4px var(--p-accent),0 0 40px -14px var(--p-accent-2),inset 0 0 20px -12px var(--p-accent)}
+.workspace .fw-theme-preview.is-neon .fw-theme-preview-metric{background:none;color:var(--p-ink);text-shadow:0 0 10px color-mix(in srgb,var(--p-accent) 70%,transparent)}
+.workspace .fw-theme-preview.is-neon .fw-theme-preview-bars i{box-shadow:0 0 12px -2px var(--p-accent)}
 .workspace .fw-theme-contrast h3{margin:0 0 4px;font-size:15px}
 .workspace .fw-theme-contrast>.muted{margin:0 0 8px}
 .workspace .fw-contrast-list{display:grid;gap:4px;margin:0 0 8px;padding:0;list-style:none;font-size:13px}
@@ -397,6 +406,55 @@ body:has(.workspace){height:auto;overflow:visible}
 .workspace:is(.light,.dark){--fw-blur:0px;--surface-solid:#f8f9fd;--fw-surface:var(--fw-surface-solid,var(--surface-solid));--border:color-mix(in srgb,var(--ink) 12%,transparent);--sheen:transparent;--edge-hi:transparent;--edge-lo:transparent;--highlight:transparent}
 .workspace.dark{--surface-solid:#10162a}
 .workspace :is(.glass,.fw-cal-head,fluent-listbox,fluent-menu-list),.workspace .overlay{-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+
+/* Flat (Style = Flat; the shell adds fw-solid fw-flat): a plain background, opaque cards with hairline borders and solid accent fills.
+   No ambient glows, gradients, shadows, edge light, pointer reveal or hover lift; entrance motion stays. */
+.workspace.fw-flat{--border:color-mix(in srgb,var(--ink) 14%,transparent);--shadow:none;--highlight:transparent;--reveal:transparent}
+.workspace.fw-flat::before,.workspace.fw-flat::after,.workspace.fw-flat .glass::before,.workspace.fw-flat .glass::after{display:none}
+.workspace.fw-flat .metric-card:hover{transform:none}
+@media (forced-colors:none){
+.workspace.fw-flat :is(.glass,.metric-card){background-image:none;box-shadow:none}
+.workspace.fw-flat :is(.metric-card,.widget):hover{box-shadow:none;border-color:color-mix(in srgb,var(--fw-accent,var(--accent)) 50%,transparent)}
+.workspace.fw-flat :is(.metric,.page-heading h1){background:none;color:var(--ink)}
+.workspace.fw-flat .brand-mark{background:none;color:var(--fw-accent,var(--accent));filter:none}
+.workspace.fw-flat .nav-item.active{background:color-mix(in srgb,var(--fw-accent,var(--accent)) 12%,transparent)}
+.workspace.fw-flat .bar,.workspace.fw-flat .bar-column.peak .bar{background:var(--fw-accent,var(--accent));border-radius:4px 4px 0 0;box-shadow:none}
+.workspace.fw-flat fluent-progress-bar[value]::part(indicator){background:var(--fw-accent,var(--accent));animation-name:none}
+.workspace.fw-flat :is(.fw-sparkline-dot,.fw-legend-swatch,.fw-heat-box){box-shadow:none}
+.workspace.fw-flat .fw-sparkline-stop{stop-opacity:.14}
+.workspace.fw-flat .fw-donut-segment.active{filter:none}
+.workspace.fw-flat .fw-heat-box[data-level="4"],.workspace.fw-flat .completed .fw-timeline-marker,.workspace.fw-flat .fw-timeline-item.completed:not(:last-child)::before{background:var(--fw-accent,var(--accent))}
+.workspace.fw-flat .fw-heat-cell:hover .fw-heat-box{box-shadow:0 0 0 2px var(--fw-surface,var(--surface))}
+}
+
+/* Neon (Style = Neon; the shell adds fw-solid fw-neon): opaque deep cards outlined in glowing accent light, glowing headings, metrics and
+   data visuals, and a faint accent grid in place of the second ambient glow. Glows are shadows and drop-shadow filters on existing elements;
+   text keeps the ink colour so contrast is unchanged. Forced colours drop all of it. */
+.workspace.fw-neon{--neon:var(--fw-accent,var(--accent));--neon-2:var(--fw-accent-2,var(--accent-2));--neon-glow:45%;--border:color-mix(in srgb,var(--neon) 55%,transparent);--highlight:transparent;--reveal:color-mix(in srgb,var(--neon) 16%,transparent);--shadow:0 0 0 1px color-mix(in srgb,var(--neon) 18%,transparent),0 0 18px -4px color-mix(in srgb,var(--neon) var(--neon-glow),transparent),0 0 44px -14px color-mix(in srgb,var(--neon-2) var(--neon-glow),transparent);--colorNeutralStroke1:color-mix(in srgb,var(--neon) 50%,transparent);--colorNeutralStroke1Hover:var(--neon)}
+.workspace.fw-neon.dark{--neon-glow:70%}
+.workspace.fw-neon::after{animation:none;background:linear-gradient(color-mix(in srgb,var(--neon) 11%,transparent) 1px,transparent 1px) 0 0/48px 48px,linear-gradient(90deg,color-mix(in srgb,var(--neon) 11%,transparent) 1px,transparent 1px) 0 0/48px 48px;-webkit-mask:radial-gradient(60% 55% at 50% 35%,#000,transparent);mask:radial-gradient(60% 55% at 50% 35%,#000,transparent)}
+@media (forced-colors:none){
+.workspace.fw-neon .glass{background-image:linear-gradient(160deg,color-mix(in srgb,var(--neon) 7%,transparent),transparent 45%);box-shadow:var(--shadow),inset 0 0 24px -12px color-mix(in srgb,var(--neon) 60%,transparent)}
+.workspace.fw-neon .glass::before{background:radial-gradient(240px circle at var(--fw-mx,-999px) var(--fw-my,-999px),var(--neon-2),transparent 70%),linear-gradient(135deg,var(--neon),color-mix(in srgb,var(--neon) 25%,transparent) 40%,color-mix(in srgb,var(--neon-2) 25%,transparent) 60%,var(--neon-2))}
+.workspace.fw-neon .metric-card{background-image:radial-gradient(160px 130px at 100% 0,color-mix(in srgb,var(--neon) 16%,transparent),transparent 70%)}
+.workspace.fw-neon :is(.metric-card,.widget):hover{box-shadow:0 0 0 1px color-mix(in srgb,var(--neon) 45%,transparent),0 0 26px -2px color-mix(in srgb,var(--neon) var(--neon-glow),transparent),0 0 64px -10px color-mix(in srgb,var(--neon-2) var(--neon-glow),transparent)}
+.workspace.fw-neon :is(.metric,.page-heading h1){background:none;color:var(--ink);text-shadow:0 0 10px color-mix(in srgb,var(--neon) 65%,transparent),0 0 30px color-mix(in srgb,var(--neon) 40%,transparent)}
+.workspace.fw-neon.light :is(.metric,.page-heading h1){text-shadow:0 0 14px color-mix(in srgb,var(--neon) 35%,transparent)}
+.workspace.fw-neon .brand-mark{filter:drop-shadow(0 0 6px var(--neon)) drop-shadow(0 0 16px color-mix(in srgb,var(--neon-2) 70%,transparent))}
+.workspace.fw-neon .nav-item.active{background:color-mix(in srgb,var(--neon) 14%,transparent);box-shadow:inset 3px 0 var(--neon),0 0 18px -6px var(--neon)}
+.workspace.fw-neon .bar{box-shadow:0 0 0 1px color-mix(in srgb,var(--neon-2) 45%,transparent),0 0 16px -2px color-mix(in srgb,var(--neon) 80%,transparent)}
+.workspace.fw-neon .bar-column.peak .bar{box-shadow:0 0 0 1px var(--neon-2),0 0 28px 0 color-mix(in srgb,var(--neon) 90%,transparent)}
+.workspace.fw-neon fluent-progress-bar[value]{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--neon) 75%,transparent))}
+.workspace.fw-neon .fw-sparkline svg{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--neon) 85%,transparent))}
+.workspace.fw-neon .fw-sparkline-dot{box-shadow:0 0 0 3px color-mix(in srgb,var(--neon) 30%,transparent),0 0 12px 2px var(--neon)}
+.workspace.fw-neon .fw-donut-segment{filter:drop-shadow(0 0 1px color-mix(in srgb,var(--fw-c) 85%,transparent))}
+.workspace.fw-neon .fw-donut-segment.active{filter:drop-shadow(0 0 1.5px var(--fw-c))}
+.workspace.fw-neon .fw-radar-series polygon{filter:drop-shadow(0 0 3px color-mix(in srgb,var(--fw-c) 85%,transparent))}
+.workspace.fw-neon .fw-legend-swatch{box-shadow:0 0 8px 1px color-mix(in srgb,var(--fw-c) 70%,transparent)}
+.workspace.fw-neon .fw-heat-box:is([data-level="3"],[data-level="4"]){box-shadow:0 0 9px -1px color-mix(in srgb,var(--neon) 85%,transparent)}
+.workspace.fw-neon .completed .fw-timeline-marker{box-shadow:0 0 12px -1px var(--neon)}
+.workspace.fw-neon :is(.fw-cal-block,.fw-cal-chip.is-bar){box-shadow:0 0 12px -4px var(--fw-c)}
 }
 
 @media (forced-colors:active){

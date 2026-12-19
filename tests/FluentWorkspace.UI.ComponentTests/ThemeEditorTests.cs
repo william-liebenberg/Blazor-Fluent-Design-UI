@@ -32,7 +32,7 @@ public class ThemeEditorTests : WorkspaceTestContext
         Assert.Contains("Loading themes…", cut.Find("[role=status]").TextContent);
         Assert.Empty(cut.FindAll(".fw-theme-tile"));
         Store.LoadGate.SetResult();
-        cut.WaitForAssertion(() => Assert.Equal(5, cut.FindAll(".fw-theme-tile").Count));
+        cut.WaitForAssertion(() => Assert.Equal(WorkspaceThemes.All.Count, cut.FindAll(".fw-theme-tile").Count));
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public class ThemeEditorTests : WorkspaceTestContext
 
         var cut = RenderLoaded();
 
-        Assert.Equal(6, cut.FindAll(".fw-theme-tile").Count);
+        Assert.Equal(WorkspaceThemes.All.Count + 1, cut.FindAll(".fw-theme-tile").Count);
         Assert.Equal("true", cut.Find(".fw-theme-tile.active").GetAttribute("aria-current"));
         Assert.Contains(Custom.Name, cut.Find(".fw-theme-tile.active h3").TextContent);
         Assert.True(HasButton(cut, $"Edit {Custom.Name}"));
@@ -60,7 +60,7 @@ public class ThemeEditorTests : WorkspaceTestContext
         var cut = RenderLoaded();
 
         Assert.Contains("Saved themes unavailable", cut.Markup);
-        Assert.Equal(5, cut.FindAll(".fw-theme-tile").Count);
+        Assert.Equal(WorkspaceThemes.All.Count, cut.FindAll(".fw-theme-tile").Count);
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public class ThemeEditorTests : WorkspaceTestContext
         Assert.Null(Themes.PreviewTheme);
         Assert.Contains("Theme created", cut.Markup);
         Assert.Empty(cut.FindAll(".fw-theme-form-card"));
-        Assert.Equal(6, cut.FindAll(".fw-theme-tile").Count);
+        Assert.Equal(WorkspaceThemes.All.Count + 1, cut.FindAll(".fw-theme-tile").Count);
     }
 
     [Fact]
@@ -189,20 +189,49 @@ public class ThemeEditorTests : WorkspaceTestContext
     }
 
     [Fact]
-    public async Task Turning_off_glass_hides_blur_previews_solid_cards_and_saves()
+    public async Task Choosing_a_non_glass_style_hides_blur_previews_solid_cards_and_saves()
     {
         var cut = RenderLoaded();
         Button(cut, "New theme").Click();
         Assert.Contains("Glass blur", cut.Markup);
-        var glass = cut.FindComponents<FluentSwitch>().Single(s => s.Instance.Label == "Glass surfaces");
+        var style = cut.FindComponents<FluentRadioGroup<WorkspaceThemeStyle>>().Single(s => s.Instance.Label == "Surface style");
 
-        await cut.InvokeAsync(() => glass.Instance.ValueChanged.InvokeAsync(false));
+        await cut.InvokeAsync(() => style.Instance.ValueChanged.InvokeAsync(WorkspaceThemeStyle.Solid));
 
         Assert.DoesNotContain("Glass blur", cut.Markup);
         Assert.False(Themes.PreviewTheme?.Glass);
         Assert.Contains("--p-blur:0px", cut.Find(".fw-theme-preview").GetAttribute("style"));
         Button(cut, "Create theme").Click();
-        Assert.False(Assert.Single(Themes.CustomThemes).Glass);
+        Assert.Equal(WorkspaceThemeStyle.Solid, Assert.Single(Themes.CustomThemes).Style);
+    }
+
+    [Theory]
+    [InlineData(WorkspaceThemeStyle.Flat, "is-flat", "plain background")]
+    [InlineData(WorkspaceThemeStyle.Neon, "is-neon", "glowing accent light")]
+    public async Task Flat_and_neon_styles_update_the_preview_and_save(WorkspaceThemeStyle value, string previewClass, string hint)
+    {
+        var cut = RenderLoaded();
+        Button(cut, "New theme").Click();
+        var style = cut.FindComponents<FluentRadioGroup<WorkspaceThemeStyle>>().Single(s => s.Instance.Label == "Surface style");
+
+        await cut.InvokeAsync(() => style.Instance.ValueChanged.InvokeAsync(value));
+
+        Assert.Contains(previewClass, cut.Find(".fw-theme-preview").ClassList);
+        Assert.Contains(hint, cut.Find(".fw-theme-style-hint").TextContent);
+        Assert.Equal(value, Themes.PreviewTheme?.Style);
+        Button(cut, "Create theme").Click();
+        Assert.Equal(value, Assert.Single(Themes.CustomThemes).Style);
+    }
+
+    [Fact]
+    public void Duplicating_a_flat_preset_keeps_its_style()
+    {
+        var cut = RenderLoaded();
+
+        Button(cut, "Duplicate Paper").Click();
+
+        Assert.Contains("is-flat", cut.Find(".fw-theme-preview").ClassList);
+        Assert.Equal(WorkspaceThemeStyle.Flat, Themes.PreviewTheme?.Style);
     }
 
     [Fact]
